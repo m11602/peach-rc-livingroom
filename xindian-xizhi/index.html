@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>高德級 3D 車道導航駕駛｜新店長春路15巷4號 → 汐止建成路78號</title>
+  <title>OpenData 3D 實景導航駕駛｜新店長春路15巷4號 → 汐止建成路78號</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5.2.0/dist/maplibre-gl.js';document.head.appendChild(s);"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -35,11 +37,27 @@
       overflow: hidden;
       touch-action: none;
     }
+    #map-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left {
+      opacity: 0.42;
+      font-size: 9px !important;
+      pointer-events: none !important;
+    }
     #game-canvas {
+      position: relative;
+      z-index: 2;
       display: block;
       width: 100%;
       height: 100%;
       touch-action: none;
+      background: transparent;
     }
     /* Amap / Gaode 3D Navigation Chrome */
     .amap-nav-card {
@@ -225,6 +243,7 @@
 </head>
 <body>
   <div id="game-wrap">
+    <div id="map-bg"></div>
     <canvas id="game-canvas"></canvas>
 
     <!-- Speed camera white flash overlay -->
@@ -382,13 +401,18 @@
     <!-- Start Modal -->
     <div id="start-modal" class="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[5px]">
       <div class="modal-card rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4">
-        <div class="space-y-1">
-          <div class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/15 border border-sky-400/35 rounded-full px-3 py-1">
-            🧭 高德風格 3D 車道級實景導航 · 21.7 km 真實路線
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/15 border border-sky-400/35 rounded-full px-3 py-1">
+              🗺️ OpenData 3D 實景地圖 · OSM 3D 建物 × 國土測繪 NLSC
+            </div>
+            <div id="opendata-status" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-full px-2.5 py-0.5">
+              📡 載入開放圖資中…
+            </div>
           </div>
-          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">新店 → 汐止 3D 實景駕駛</h1>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">新店 → 汐止 OpenData 3D 實景駕駛</h1>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            以高德 3D 車道級俯視透視引擎重現真實路線：<b class="text-emerald-300">長春路15巷4號（大地世紀）</b> → 新坡一街 → 中興路 → <b>國道三號 3D 龍門架</b> → 穿過立體 <b>木柵隧道(1848m)</b> 與 <b>福德隧道(1720m)</b> → eTag → <b>12K 新台五路</b> → <b>🐟 魚中魚左轉南興路</b> → 下寮橋大同路二段 → <b>🏥 汐止國泰醫院</b> → <b class="text-amber-300">建成路78號（青年守則）</b>！
+            直接串接 <b class="text-sky-300">OpenStreetMap 3D 實測建物與道路網</b> 及 <b class="text-emerald-300">內政部國土測繪中心 NLSC 開放圖資（正射航拍／臺灣通用電子地圖）</b>：<b class="text-emerald-300">長春路15巷4號</b> → 新坡一街 → 中興路 → <b>國道3號（木柵／福德隧道、eTag）</b> → 12K 新台五路 → <b>🐟 魚中魚左轉南興路</b> → 大同路二段 → <b>🏥 汐止國泰醫院</b> → <b class="text-amber-300">建成路78號</b>！
           </p>
         </div>
 
@@ -414,23 +438,26 @@
           </div>
         </div>
 
-        <!-- Theme Picker -->
-        <div class="flex items-center justify-between gap-2 rounded-2xl bg-white/5 border border-white/10 px-3 py-2 text-xs">
-          <span class="text-slate-300 font-bold">導航時段主題</span>
-          <div class="flex gap-1">
-            <button id="m-theme-night" class="btn-hud active px-2.5 py-1 rounded-xl text-xs" onclick="setTheme('night')">🌙 高德夜航</button>
-            <button id="m-theme-day" class="btn-hud px-2.5 py-1 rounded-xl text-xs" onclick="setTheme('day')">☀️ 白天晴朗</button>
-            <button id="m-theme-dusk" class="btn-hud px-2.5 py-1 rounded-xl text-xs" onclick="setTheme('dusk')">🌇 台北夕陽</button>
+        <!-- OpenData Map Style Picker -->
+        <div class="space-y-1.5 rounded-2xl bg-white/5 border border-white/10 px-3 py-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-300 font-bold">OpenData 實景圖層（行駛中按右上角隨時切換）</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button id="m-theme-night" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('night')">🌙 夜航 3D</button>
+            <button id="m-theme-day" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('day')">🏙️ 實景 3D</button>
+            <button id="m-theme-satellite" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('satellite')">🛰️ 國土航拍</button>
+            <button id="m-theme-emap" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('emap')">🗺️ 通用電子</button>
           </div>
         </div>
 
         <div class="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2 text-xs text-slate-200/90 space-y-1">
-          <div>👁️ <b>第一人稱越肩視角</b>（已調降車速更好開！右上可一鍵切換越肩／緊貼追尾／高空視角）</div>
-          <div>🕹️ <b>手機 MMO 虛擬搖桿</b>：往前推加速、左右推切車道、往後拉煞車，跟著地面發光藍線超有高德導航臨場感！</div>
+          <div>👁️ <b>第一人稱越肩視角</b>（真實 3D 街道就在眼前！右上 👁️ 可切越肩／追尾／高空）</div>
+          <div>🕹️ <b>手機 MMO 虛擬搖桿</b>：往前推加速、左右微調車道、往後拉煞車，輕鬆欣賞真實台北街景！</div>
         </div>
 
         <button onclick="startTrip()" class="w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #0ea5e9, #2563eb 55%, #10b981);">
-          開啟 3D 導航，出發去汐止！🧭🚗
+          開啟 OpenData 3D 導航，出發！🧭🚗
         </button>
       </div>
     </div>
@@ -489,10 +516,18 @@
   const WORLD_SCALE = 0.92;
   const TOTAL_REAL_KM = 21.7;
 
+  const SPINE_STEP = 20;
+
   function latLngToWorld(lat, lng) {
     return {
       x: (lng - ORIGIN_LNG) * METERS_PER_LNG * WORLD_SCALE,
       y: -(lat - ORIGIN_LAT) * METERS_PER_LAT * WORLD_SCALE
+    };
+  }
+  function worldToLatLng(wx, wy) {
+    return {
+      lat: ORIGIN_LAT - wy / (METERS_PER_LAT * WORLD_SCALE),
+      lng: ORIGIN_LNG + wx / (METERS_PER_LNG * WORLD_SCALE)
     };
   }
 
@@ -535,7 +570,22 @@
     { lat: 25.06920, lng: 121.65940, hw: 98,  zone: 'datong',    limit: 50,  road: '大同路二段' },
     { lat: 25.07083, lng: 121.66500, hw: 98,  zone: 'datong',    limit: 50,  road: '大同路二段(汐止站)' },
     { lat: 25.07250, lng: 121.66410, hw: 90,  zone: 'jiancheng', limit: 40,  road: '建成路(國泰醫院)' },
-    { lat: 25.07440, lng: 121.66286, hw: 96,  zone: 'finish',    limit: 30,  road: '建成路78號' }
+    { lat: 25.07330, lng: 121.66286, hw: 96,  zone: 'finish',    limit: 30,  road: '建成路78號' }
+  ];
+
+  // Key Google Maps verified anchors for live OSRM OpenStreetMap road-snapped polyline
+  const OSRM_ANCHORS = [
+    [121.549478, 24.955437], // 新店長春路15巷4號
+    [121.54680,  24.96120],  // 新坡一街
+    [121.54580,  24.96880],  // 中興路一段
+    [121.56680,  24.97650],  // 國道3號 25K 木柵休息區
+    [121.59472,  25.00194],  // 國道3號 20K 木柵交流道
+    [121.62088,  25.03599],  // 國道3號 16K 南港系統
+    [121.63980,  25.05960],  // 汐止新台五路一段
+    [121.64720,  25.06260],  // 魚中魚路口 -> 南興路
+    [121.65240,  25.06720],  // 下寮橋・大同路二段
+    [121.66500,  25.07083],  // 台鐵汐止車站
+    [121.662860, 25.073298]  // 汐止建成路78號
   ];
 
   const MAP_RIVERS = [
@@ -546,34 +596,54 @@
 
   const spine = [];
   let totalArcLen = 0;
+  let routeIsOSRM = false;
 
   function catmullRom(p0, p1, p2, p3, t) {
     const t2 = t * t, t3 = t2 * t;
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
   }
 
-  function buildRoadSpline() {
-    spine.length = 0;
-    const pts = REAL_GPS_NODES.map(n => ({ ...n, ...latLngToWorld(n.lat, n.lng) }));
-    const dense = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-      for (let k = 0; k < 20; k++) {
-        const t = k / 20;
-        dense.push({
-          x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-          y: catmullRom(p0.y, p1.y, p2.y, p3.y, t),
-          hw: p1.hw + (p2.hw - p1.hw) * t,
-          zone: t < 0.5 ? p1.zone : p2.zone,
-          limit: t < 0.5 ? p1.limit : p2.limit,
-          road: t < 0.5 ? p1.road : p2.road
-        });
-      }
+  function nearestMetaForLatLng(lat, lng) {
+    let best = REAL_GPS_NODES[0], bestD = Infinity;
+    for (const n of REAL_GPS_NODES) {
+      const d = (n.lat - lat) ** 2 + (n.lng - lng) ** 2;
+      if (d < bestD) { bestD = d; best = n; }
     }
-    const last = pts[pts.length - 1];
-    dense.push({ x: last.x, y: last.y, hw: last.hw, zone: last.zone, limit: last.limit, road: last.road });
+    return best;
+  }
 
-    const step = 34;
+  function buildRoadSpline(osrmLngLatCoords = null) {
+    spine.length = 0;
+    const dense = [];
+    if (osrmLngLatCoords && osrmLngLatCoords.length >= 40) {
+      routeIsOSRM = true;
+      for (const [lng, lat] of osrmLngLatCoords) {
+        const w = latLngToWorld(lat, lng);
+        const meta = nearestMetaForLatLng(lat, lng);
+        dense.push({ x: w.x, y: w.y, hw: meta.hw, zone: meta.zone, limit: meta.limit, road: meta.road });
+      }
+    } else {
+      routeIsOSRM = false;
+      const pts = REAL_GPS_NODES.map(n => ({ ...n, ...latLngToWorld(n.lat, n.lng) }));
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let k = 0; k < 20; k++) {
+          const t = k / 20;
+          dense.push({
+            x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
+            y: catmullRom(p0.y, p1.y, p2.y, p3.y, t),
+            hw: p1.hw + (p2.hw - p1.hw) * t,
+            zone: t < 0.5 ? p1.zone : p2.zone,
+            limit: t < 0.5 ? p1.limit : p2.limit,
+            road: t < 0.5 ? p1.road : p2.road
+          });
+        }
+      }
+      const last = pts[pts.length - 1];
+      dense.push({ x: last.x, y: last.y, hw: last.hw, zone: last.zone, limit: last.limit, road: last.road });
+    }
+
+    const step = SPINE_STEP;
     let accum = 0;
     spine.push({ ...dense[0], s: 0 });
     for (let i = 1; i < dense.length; i++) {
@@ -608,7 +678,7 @@
 
   function sampleSpineAtS(sVal) {
     const c = Math.max(0, Math.min(totalArcLen - 1, sVal));
-    const idxF = c / 34;
+    const idxF = c / SPINE_STEP;
     const i0 = Math.min(spine.length - 2, Math.floor(idxF));
     const f = idxF - i0;
     const a = spine[i0], b = spine[i0 + 1];
@@ -633,11 +703,11 @@
   }
 
   // =========================================================================
-  // 2. THEMES (AMAP NIGHT / DAY / DUSK), VOICE NAV & AUDIO
+  // 2. OPENDATA 3D MAP ENGINE (OpenFreeMap 3D OSM + Taiwan NLSC WMTS + OSRM)
   // =========================================================================
   const THEMES = {
     night: {
-      label: '🌙 夜間',
+      label: '🌙 夜航3D',
       skyTop: '#060c18', skyBot: '#152742',
       mtnFar: '#101e33', mtnNear: '#15293e',
       ground: '#0f1c29', groundGrid: 'rgba(56, 189, 248, 0.05)',
@@ -647,7 +717,7 @@
       headlights: true
     },
     day: {
-      label: '☀️ 白天',
+      label: '🏙️ 實景3D',
       skyTop: '#4a90d9', skyBot: '#d9ecfa',
       mtnFar: '#6b9787', mtnNear: '#44795d',
       ground: '#d4dfd5', groundGrid: 'rgba(30, 60, 45, 0.05)',
@@ -656,20 +726,250 @@
       carpet: 'rgba(14, 165, 233, 0.36)', carpetEdge: 'rgba(56, 189, 248, 0.92)',
       headlights: false
     },
-    dusk: {
-      label: '🌇 黃昏',
-      skyTop: '#1e294a', skyBot: '#f59e6c',
-      mtnFar: '#4c3b5c', mtnNear: '#31324a',
-      ground: '#262b38', groundGrid: 'rgba(251, 191, 36, 0.05)',
-      asphalt: '#2b3342', asphaltFwy: '#242b38', shoulder: '#4b5568',
-      bldgTop: '#4b4c66', bldgFront: '#383a52', bldgSide: '#27293d', bldgWin: '#fcd34d',
-      carpet: 'rgba(56, 189, 248, 0.4)', carpetEdge: 'rgba(125, 211, 252, 0.92)',
-      headlights: true
+    satellite: {
+      label: '🛰️ 國土航拍',
+      skyTop: '#1d4ed8', skyBot: '#93c5fd',
+      mtnFar: '#365314', mtnNear: '#3f6212',
+      ground: '#1f2937', groundGrid: 'rgba(255, 255, 255, 0.04)',
+      asphalt: '#334155', asphaltFwy: '#293548', shoulder: '#64748b',
+      bldgTop: '#94a3b8', bldgFront: '#64748b', bldgSide: '#475569', bldgWin: '#bae6fd',
+      carpet: 'rgba(14, 165, 233, 0.45)', carpetEdge: 'rgba(125, 211, 252, 0.95)',
+      headlights: false
+    },
+    emap: {
+      label: '🗺️ 通用電子',
+      skyTop: '#3b82f6', skyBot: '#e0f2fe',
+      mtnFar: '#5b8a72', mtnNear: '#407056',
+      ground: '#e2e8f0', groundGrid: 'rgba(15, 23, 42, 0.04)',
+      asphalt: '#475569', asphaltFwy: '#334155', shoulder: '#94a3b8',
+      bldgTop: '#f8fafc', bldgFront: '#cbd5e1', bldgSide: '#94a3b8', bldgWin: '#38bdf8',
+      carpet: 'rgba(14, 165, 233, 0.40)', carpetEdge: 'rgba(56, 189, 248, 0.95)',
+      headlights: false
     }
   };
   let activeThemeKey = 'night';
   let voiceEnabled = true;
   let soundEnabled = true;
+
+  let openDataMap = null;
+  let useOpenDataMap = false;
+  let openDataStyleLoaded = false;
+
+  function setOpenDataStatus(text, ok = true) {
+    const el = document.getElementById('opendata-status');
+    if (!el) return;
+    el.textContent = text;
+    el.className = ok
+      ? 'inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-full px-2.5 py-0.5'
+      : 'inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-full px-2.5 py-0.5';
+  }
+
+  function buildMapLibreStyle(themeKey) {
+    if (themeKey === 'day') return 'https://tiles.openfreemap.org/styles/liberty';
+    if (themeKey === 'night') return 'https://tiles.openfreemap.org/styles/dark';
+    // Official Taiwan NLSC 國土測繪中心 OpenData WMTS + OpenFreeMap 3D OSM Buildings!
+    const nlscLayer = themeKey === 'satellite' ? 'PHOTO2' : 'EMAP';
+    const isSat = themeKey === 'satellite';
+    return {
+      version: 8,
+      sources: {
+        'nlsc-raster': {
+          type: 'raster',
+          tiles: [`https://wmts.nlsc.gov.tw/wmts/${nlscLayer}/default/GoogleMapsCompatible/{z}/{y}/{x}`],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: '© 內政部國土測繪中心 NLSC OpenData'
+        },
+        'openmaptiles': {
+          type: 'vector',
+          url: 'https://tiles.openfreemap.org/planet'
+        }
+      },
+      layers: [
+        { id: 'nlsc-base', type: 'raster', source: 'nlsc-raster', paint: { 'raster-opacity': 1, 'raster-brightness-max': isSat ? 0.95 : 1 } },
+        {
+          id: 'amap-3d-buildings',
+          type: 'fill-extrusion',
+          source: 'openmaptiles',
+          'source-layer': 'building',
+          minzoom: 14,
+          paint: {
+            'fill-extrusion-color': isSat
+              ? ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#0ea5e9', 30, '#38bdf8', 70, '#7dd3fc']
+              : ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#cbd5e1', 30, '#e2e8f0', 70, '#f8fafc'],
+            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+            'fill-extrusion-opacity': isSat ? 0.34 : 0.56
+          }
+        }
+      ]
+    };
+  }
+
+  function getRouteGeoJSON() {
+    const coords = [];
+    for (let i = 0; i < spine.length; i++) {
+      const ll = worldToLatLng(spine[i].x, spine[i].y);
+      coords.push([ll.lng, ll.lat]);
+    }
+    return { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } };
+  }
+
+  function getLandmarksGeoJSON() {
+    return {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', properties: { color: '#10b981' }, geometry: { type: 'Point', coordinates: [121.549478, 24.955437] } },
+        { type: 'Feature', properties: { color: '#0284c7' }, geometry: { type: 'Point', coordinates: [121.64720, 25.06260] } },
+        { type: 'Feature', properties: { color: '#16a34a' }, geometry: { type: 'Point', coordinates: [121.66410, 25.07250] } },
+        { type: 'Feature', properties: { color: '#f59e0b' }, geometry: { type: 'Point', coordinates: [121.66286, 25.07330] } }
+      ]
+    };
+  }
+
+  function applyOpenDataLayers() {
+    if (!openDataMap) return;
+    openDataStyleLoaded = true;
+    try {
+      const style = openDataMap.getStyle();
+      const has3D = style && style.layers && style.layers.some(l => l.type === 'fill-extrusion');
+      if (!has3D && style && style.sources && style.sources.openmaptiles) {
+        const isNight = activeThemeKey === 'night';
+        openDataMap.addLayer({
+          id: 'amap-3d-buildings',
+          source: 'openmaptiles',
+          'source-layer': 'building',
+          type: 'fill-extrusion',
+          minzoom: 14,
+          paint: {
+            'fill-extrusion-color': isNight
+              ? ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 14], 0, '#1c2b42', 25, '#263e61', 65, '#345887']
+              : ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 14], 0, '#d9dee6', 25, '#e8edf5', 65, '#f8fafc'],
+            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 14],
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+            'fill-extrusion-opacity': isNight ? 0.90 : 0.86
+          }
+        });
+      }
+
+      // Add atmospheric sky/horizon if supported in MapLibre v5+
+      if (typeof openDataMap.setSky === 'function') {
+        const th = THEMES[activeThemeKey];
+        openDataMap.setSky({
+          'sky-color': th.skyTop,
+          'horizon-color': th.skyBot,
+          'fog-color': th.skyBot,
+          'sky-horizon-blend': 0.55,
+          'horizon-fog-blend': 0.72,
+          'fog-ground-blend': 0.65
+        });
+      }
+
+      // Find the first 3D building layer so the cyan route carpet drapes cleanly UNDER tall buildings!
+      const layersNow = (openDataMap.getStyle() && openDataMap.getStyle().layers) || [];
+      const bldgLayer = layersNow.find(l => l.type === 'fill-extrusion');
+      const beforeId = bldgLayer ? bldgLayer.id : undefined;
+
+      if (!openDataMap.getSource('amap-route')) {
+        openDataMap.addSource('amap-route', { type: 'geojson', data: getRouteGeoJSON() });
+      } else {
+        openDataMap.getSource('amap-route').setData(getRouteGeoJSON());
+      }
+      if (!openDataMap.getLayer('amap-route-glow')) {
+        openDataMap.addLayer({
+          id: 'amap-route-glow', type: 'line', source: 'amap-route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#0ea5e9', 'line-width': 20, 'line-opacity': 0.36, 'line-blur': 7 }
+        }, beforeId);
+      }
+      if (!openDataMap.getLayer('amap-route-core')) {
+        openDataMap.addLayer({
+          id: 'amap-route-core', type: 'line', source: 'amap-route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#38bdf8', 'line-width': 9, 'line-opacity': 0.92 }
+        }, beforeId);
+      }
+      if (!openDataMap.getLayer('amap-route-dash')) {
+        openDataMap.addLayer({
+          id: 'amap-route-dash', type: 'line', source: 'amap-route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#e0f2fe', 'line-width': 3, 'line-dasharray': [1.8, 2.8], 'line-opacity': 0.92 }
+        }, beforeId);
+      }
+      if (!openDataMap.getSource('amap-pins')) {
+        openDataMap.addSource('amap-pins', { type: 'geojson', data: getLandmarksGeoJSON() });
+        openDataMap.addLayer({
+          id: 'amap-pins-ring', type: 'circle', source: 'amap-pins',
+          paint: { 'circle-radius': 10, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2.5, 'circle-stroke-color': '#ffffff', 'circle-opacity': 0.85 }
+        });
+      }
+    } catch (_) {}
+  }
+
+  function updateOpenDataRouteGeoJSON() {
+    if (!openDataMap || !openDataStyleLoaded) return;
+    try {
+      const src = openDataMap.getSource('amap-route');
+      if (src) src.setData(getRouteGeoJSON());
+    } catch (_) {}
+  }
+
+  function initOpenDataMap() {
+    if (typeof window.maplibregl === 'undefined') {
+      useOpenDataMap = false;
+      setOpenDataStatus('🧭 離線 3D 實景引擎模式', false);
+      return;
+    }
+    try {
+      const startLL = worldToLatLng(car.x, car.y);
+      openDataMap = new window.maplibregl.Map({
+        container: 'map-bg',
+        style: buildMapLibreStyle(activeThemeKey),
+        center: [startLL.lng, startLL.lat],
+        zoom: 18.7,
+        pitch: 76,
+        maxPitch: 85,
+        bearing: 0,
+        interactive: false,
+        antialias: true,
+        attributionControl: true
+      });
+      useOpenDataMap = true;
+      setOpenDataStatus('✅ OpenFreeMap 3D + 國土測繪 NLSC 就緒', true);
+      openDataMap.on('style.load', () => { applyOpenDataLayers(); });
+      openDataMap.on('error', () => { /* keep running cleanly even if a tile retries */ });
+    } catch (_) {
+      useOpenDataMap = false;
+      setOpenDataStatus('🧭 3D 實景引擎模式', false);
+    }
+  }
+
+  async function fetchOSRMRoute() {
+    if (typeof fetch !== 'function') return;
+    try {
+      const coordStr = OSRM_ANCHORS.map(([lng, lat]) => `${lng},${lat}`).join(';');
+      const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (!res.ok) return;
+      const data = await res.json();
+      const coords = data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates;
+      if (coords && coords.length >= 60) {
+        buildRoadSpline(coords);
+        if (gameState === 'menu') {
+          resetTripState();
+        } else {
+          buildWorldContent();
+        }
+        updateOpenDataRouteGeoJSON();
+        setOpenDataStatus(`✅ OSM 實測路網 (${coords.length}點) × 3D 建物已同步`, true);
+      }
+    } catch (_) {
+      // Keep embedded high-precision route seamlessly!
+    }
+  }
 
   function speakNav(text) {
     if (!voiceEnabled || !soundEnabled) return;
@@ -877,21 +1177,22 @@
 
     // 3D Hero Landmarks on their REAL Google Maps sides!
     const fishPt = sampleSpineAtS(sFishCorner - 45);
-    buildings.push({ kind: 'petshop', s: sFishCorner - 45, x: fishPt.x + fishPt.nx * (fishPt.hw + 72), y: fishPt.y + fishPt.ny * (fishPt.hw + 72), side: 1, w: 84, h: 72, label: '🐟 魚中魚水族大賣場' });
+    buildings.push({ kind: 'petshop', s: sFishCorner - 45, x: fishPt.x + fishPt.nx * (fishPt.hw + 72), y: fishPt.y + fishPt.ny * (fishPt.hw + 72), side: 1, w: 84, h: 72, label: '🐟 魚中魚水族大賣場', lat: 25.06235, lng: 121.64690 });
 
     const hospPt = sampleSpineAtS(sCathay - 20);
-    buildings.push({ kind: 'hospital', s: sCathay - 20, x: hospPt.x - hospPt.nx * (hospPt.hw + 82), y: hospPt.y - hospPt.ny * (hospPt.hw + 82), side: -1, w: 105, h: 145, label: '🏥 汐止國泰綜合醫院' });
+    buildings.push({ kind: 'hospital', s: sCathay - 20, x: hospPt.x - hospPt.nx * (hospPt.hw + 82), y: hospPt.y - hospPt.ny * (hospPt.hw + 82), side: -1, w: 105, h: 145, label: '🏥 汐止國泰綜合醫院', lat: 25.07250, lng: 121.66345 });
 
     const finPt = sampleSpineAtS(sFinish);
-    buildings.push({ kind: 'dest78', s: sFinish, x: finPt.x + finPt.nx * (finPt.hw + 76), y: finPt.y + finPt.ny * (finPt.hw + 76), side: 1, w: 100, h: 165, label: '🏁 建成路78號 青年守則' });
+    buildings.push({ kind: 'dest78', s: sFinish, x: finPt.x + finPt.nx * (finPt.hw + 76), y: finPt.y + finPt.ny * (finPt.hw + 76), side: 1, w: 100, h: 165, label: '🏁 建成路78號 青年守則', lat: 25.07330, lng: 121.66295 });
 
-    // Collectibles
+    // Collectibles (position updates dynamically to effective lane half-width!)
     pickups = [];
     [0.08, 0.17, 0.27, 0.37, 0.47, 0.57, 0.68, 0.77, 0.86, 0.93].forEach((f, idx) => {
       const sP = totalArcLen * f;
       const p = sampleSpineAtS(sP);
-      const laneOff = ((idx % 3) - 1) * (p.hw * 0.44);
-      pickups.push({ s: sP, x: p.x + p.nx * laneOff, y: p.y + p.ny * laneOff, kind: idx % 2 === 0 ? 'boba' : 'coffee', active: true, phase: idx });
+      const laneRatio = ((idx % 3) - 1) * 0.44;
+      const laneOff = laneRatio * (useOpenDataMap ? p.hw * 0.13 : p.hw);
+      pickups.push({ s: sP, laneRatio, x: p.x + p.nx * laneOff, y: p.y + p.ny * laneOff, kind: idx % 2 === 0 ? 'boba' : 'coffee', active: true, phase: idx });
     });
 
     // Dynamic 3D AI Taiwan Traffic
@@ -953,6 +1254,8 @@
   const joy = { active: false, dx: 0, dy: 0, mag: 0, angle: 0 };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function getLaneHalfWidth(sp) { return useOpenDataMap ? Math.max(9, sp.hw * 0.14) : sp.hw; }
+  function getOpenDataSpeedScale() { return useOpenDataMap ? 0.68 : 1.0; }
 
   let bannerTimer = null;
   function showToast(text, cls = 'text-sky-200') {
@@ -994,7 +1297,7 @@
     return cyc < 5.5 ? 'green' : (cyc < 7.0 ? 'yellow' : 'red');
   }
 
-  function getDisplayKmh() { return Math.round((car.speed / 345) * 102); }
+  function getDisplayKmh() { return Math.round((car.speed / (345 * getOpenDataSpeedScale())) * 102); }
 
   function updatePhysics(dt) {
     if (car.bumpCD > 0) car.bumpCD -= dt;
@@ -1002,18 +1305,18 @@
     car.proximityWarn = Math.max(0, car.proximityWarn - dt * 2.5);
 
     const spec = VEHICLES[selectedVehicle];
+    const spdScale = getOpenDataSpeedScale();
     const isFwy = car.zone === 'freeway' || car.zone.startsWith('tunnel');
-    const maxBase = isFwy ? spec.maxFreeway : spec.maxCity;
+    const maxBase = (isFwy ? spec.maxFreeway : spec.maxCity) * spdScale;
 
     // 3D Forward-View Driving Controls (MMO Joystick + Classic Pad + Keyboard)
     let throttle = 0, steerInput = 0;
     if (gameState === 'playing') {
       if (joy.active && joy.mag > 0.1) {
-        // In 3D forward perspective: joystick UP (-dy) = gas, DOWN (+dy) = brake, LEFT/RIGHT (dx) = smooth steering!
         steerInput = clamp(joy.dx * 1.25, -1, 1);
         if (joy.dy < -0.08) throttle = clamp(-joy.dy * 1.2, 0.25, 1.0);
         else if (joy.dy > 0.35) throttle = -clamp((joy.dy - 0.35) * 1.4, 0, 1.0);
-        else if (Math.abs(joy.dx) > 0.25) throttle = 0.55; // Pushing pure left/right still cruises gently around curves!
+        else if (Math.abs(joy.dx) > 0.25) throttle = 0.55;
       }
       if (keys.up) throttle = 1;
       if (keys.down) throttle = -1;
@@ -1042,7 +1345,7 @@
       car.boostFuel = Math.min(100, car.boostFuel + 9 * dt);
     }
 
-    // Gentle lane-assist steering alignment toward road tangent so 3D curves feel smooth like real driving!
+    // Gentle lane-assist steering alignment toward road tangent so real OSM street corners feel natural!
     const spNow = spine[car.segIdx];
     const roadAng = Math.atan2(spNow.ty, spNow.tx);
     const alignDiff = Math.atan2(Math.sin(roadAng - car.angle), Math.cos(roadAng - car.angle));
@@ -1052,18 +1355,20 @@
     const lat = -car.vx * sinA + car.vy * cosA;
 
     let newFwd = fwd;
-    if (throttle > 0) newFwd += throttle * spec.accel * (car.boostActive ? 1.32 : 1) * dt;
-    else if (throttle < 0) newFwd += throttle * (fwd > 28 ? 580 : 230) * dt;
-    else { newFwd *= Math.pow(0.36, dt); if (Math.abs(newFwd) < 3) newFwd = 0; }
+    if (throttle > 0) newFwd += throttle * spec.accel * spdScale * (car.boostActive ? 1.32 : 1) * dt;
+    else if (throttle < 0) newFwd += throttle * (fwd > 28 * spdScale ? 580 : 230) * spdScale * dt;
+    else { newFwd *= Math.pow(0.36, dt); if (Math.abs(newFwd) < 2.5) newFwd = 0; }
 
-    newFwd = clamp(newFwd, -95, maxBase * (car.boostActive ? spec.boostMul : 1));
+    newFwd = clamp(newFwd, -85 * spdScale, maxBase * (car.boostActive ? spec.boostMul : 1));
     car.steerVisual += (steerInput - car.steerVisual) * Math.min(1, dt * 11);
 
-    const spdFactor = clamp(Math.abs(newFwd) / 75, 0.3, 1.0);
-    if (Math.abs(newFwd) > 5 || Math.abs(throttle) > 0.05) {
-      // Player steering + subtle Amap lane-keeping road-curve assist when cruising straight!
-      const autoCurveAssist = Math.abs(steerInput) < 0.08 ? clamp(alignDiff * 2.2, -1.5, 1.5) : alignDiff * 0.42;
-      car.angle += (steerInput * spec.turn * spdFactor * (newFwd >= -5 ? 1 : -1) + autoCurveAssist * spdFactor) * dt;
+    const spdFactor = clamp(Math.abs(newFwd) / (70 * spdScale), 0.3, 1.0);
+    if (Math.abs(newFwd) > 4 || Math.abs(throttle) > 0.05) {
+      const steerGain = useOpenDataMap ? spec.turn * 0.78 : spec.turn;
+      const autoCurveAssist = Math.abs(steerInput) < 0.08
+        ? clamp(alignDiff * (useOpenDataMap ? 3.2 : 2.2), -2.2, 2.2)
+        : alignDiff * (useOpenDataMap ? 0.62 : 0.42);
+      car.angle += (steerInput * steerGain * spdFactor * (newFwd >= -5 ? 1 : -1) + autoCurveAssist * spdFactor) * dt;
     }
 
     const newLat = lat * Math.exp(-9.0 * dt);
@@ -1076,9 +1381,9 @@
     car.ponytailVel += ((-steerInput * 0.65 - car.ponytailSway) * 55 - car.ponytailVel * 8) * dt;
     car.ponytailSway += car.ponytailVel * dt;
 
-    // Nearest spline lookup & soft guardrail containment
+    // Nearest spline lookup & real-pavement guardrail containment
     let bestIdx = car.segIdx, bestD2 = Infinity;
-    const lo = Math.max(0, car.segIdx - 18), hi = Math.min(spine.length - 1, car.segIdx + 28);
+    const lo = Math.max(0, car.segIdx - 22), hi = Math.min(spine.length - 1, car.segIdx + 36);
     for (let i = lo; i <= hi; i++) {
       const d2 = (car.x - spine[i].x) ** 2 + (car.y - spine[i].y) ** 2;
       if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
@@ -1087,9 +1392,11 @@
     const sp = spine[bestIdx];
     car.s = sp.s; car.zone = sp.zone; car.limit = sp.limit; car.road = sp.road;
 
+    const effHW = getLaneHalfWidth(sp);
+    const effCarR = useOpenDataMap ? 4.5 : car.radius;
     const dxC = car.x - sp.x, dyC = car.y - sp.y;
     const latOffset = dxC * sp.nx + dyC * sp.ny;
-    const maxLat = sp.hw - car.radius * 0.85;
+    const maxLat = Math.max(4, effHW - effCarR * 0.85);
     if (Math.abs(latOffset) > maxLat) {
       const sign = latOffset > 0 ? 1 : -1;
       const push = (Math.abs(latOffset) - maxLat) * sign;
@@ -1098,7 +1405,7 @@
       if (vn * sign > 0) {
         car.vx = (car.vx - sp.nx * vn * 1.1) * 0.94;
         car.vy = (car.vy - sp.ny * vn * 1.1) * 0.94;
-        if (car.bumpCD <= 0 && Math.abs(vn) > 55) { AudioEngine.playBump(); car.bumpCD = 0.22; }
+        if (car.bumpCD <= 0 && Math.abs(vn) > 45) { AudioEngine.playBump(); car.bumpCD = 0.22; }
       }
     }
     if (bestIdx <= 0) {
@@ -1108,7 +1415,7 @@
 
     // AI traffic update + Amap proximity warning + collisions
     for (const ai of aiCars) {
-      let tSpd = ai.baseSpeed;
+      let tSpd = ai.baseSpeed * spdScale;
       ai.braking = false;
       for (const tl of trafficLights) {
         const dL = tl.s - ai.s;
@@ -1118,25 +1425,30 @@
       ai.s += ai.speed * dt;
       if (ai.s > totalArcLen * 0.95) ai.s = totalArcLen * 0.04;
       const asp = sampleSpineAtS(ai.s);
-      ai.x = asp.x + asp.nx * (asp.hw * ai.laneRatio);
-      ai.y = asp.y + asp.ny * (asp.hw * ai.laneRatio);
+      const aiHW = getLaneHalfWidth(asp);
+      ai.x = asp.x + asp.nx * (aiHW * ai.laneRatio);
+      ai.y = asp.y + asp.ny * (aiHW * ai.laneRatio);
       ai.angle = Math.atan2(asp.ty, asp.tx);
 
       if (gameState !== 'playing') continue;
       const d = Math.hypot(car.x - ai.x, car.y - ai.y);
-      const minD = car.radius + ai.radius;
-      if (ai.s > car.s && d < 120 && Math.abs((ai.x - car.x) * sp.nx + (ai.y - car.y) * sp.ny) < 38) {
-        car.proximityWarn = Math.max(car.proximityWarn, 1 - d / 120);
+      const effAiR = useOpenDataMap ? (ai.kind === 'bus' ? 6.5 : (ai.kind === 'scooter' ? 3.2 : 4.8)) : ai.radius;
+      const minD = effCarR + effAiR;
+      const warnDist = useOpenDataMap ? 58 : 120;
+      const warnLat = useOpenDataMap ? 10 : 38;
+      if (ai.s > car.s && d < warnDist && Math.abs((ai.x - car.x) * sp.nx + (ai.y - car.y) * sp.ny) < warnLat) {
+        car.proximityWarn = Math.max(car.proximityWarn, 1 - d / warnDist);
       }
       if (d < minD && d > 0.01) {
         const nx = (car.x - ai.x) / d, ny = (car.y - ai.y) / d;
         car.x += nx * (minD - d); car.y += ny * (minD - d);
-        car.vx = car.vx * 0.55 + nx * 90; car.vy = car.vy * 0.55 + ny * 90;
+        car.vx = car.vx * 0.55 + nx * (useOpenDataMap ? 45 : 90);
+        car.vy = car.vy * 0.55 + ny * (useOpenDataMap ? 45 : 90);
         if (car.bumpCD <= 0) {
           AudioEngine.playBump(); cam.shake = 6; car.bumpCD = 0.35;
           showToast('⚠️ 注意前車距離！', 'text-rose-300');
         }
-      } else if (!ai.nearMissed && d < minD + 32 && car.speed > 160 && Math.abs(car.s - ai.s) < 36) {
+      } else if (!ai.nearMissed && d < minD + (useOpenDataMap ? 14 : 32) && car.speed > 155 * spdScale && Math.abs(car.s - ai.s) < 36) {
         ai.nearMissed = true; score += 150; car.boostFuel = Math.min(100, car.boostFuel + 14);
         AudioEngine.playChime(780); showToast('✨ 俐落變道超車 +150', 'text-sky-200');
       }
@@ -1149,7 +1461,11 @@
 
       for (const p of pickups) {
         p.phase += dt * 4;
-        if (p.active && Math.hypot(car.x - p.x, car.y - p.y) < car.radius + 26) {
+        const pSp = sampleSpineAtS(p.s);
+        const pOff = (p.laneRatio || 0) * getLaneHalfWidth(pSp);
+        p.x = pSp.x + pSp.nx * pOff;
+        p.y = pSp.y + pSp.ny * pOff;
+        if (p.active && Math.hypot(car.x - p.x, car.y - p.y) < effCarR + (useOpenDataMap ? 12 : 26)) {
           p.active = false; score += 200; car.boostFuel = Math.min(100, car.boostFuel + 42);
           AudioEngine.playChime(880);
           showToast(p.kind === 'boba' ? '🧋 喝口珍奶補滿加速！+200' : '☕ 提神美式到手！+200', 'text-amber-200');
@@ -1842,6 +2158,313 @@
     ctx.restore();
   }
 
+  function syncOpenDataMapCamera() {
+    if (!openDataMap) return;
+    const spdNorm = clamp(car.speed / (345 * getOpenDataSpeedScale()), 0, 1.2);
+    const bearing = ((Math.atan2(Math.cos(cam.yaw), -Math.sin(cam.yaw)) * 180 / Math.PI) + 360) % 360;
+    let lookAhead = 34, sideOff = 1.6, zoom = 19.25 - spdNorm * 0.25, pitch = 78;
+    if (cameraMode === 'chase') {
+      lookAhead = 28; sideOff = 1.2; zoom = 18.65 - spdNorm * 0.25; pitch = 72;
+    } else if (cameraMode === 'amap') {
+      lookAhead = 46; sideOff = 0; zoom = 17.65 - spdNorm * 0.30; pitch = 60;
+    }
+    const rnx = -Math.sin(cam.yaw), rny = Math.cos(cam.yaw);
+    const cx = car.x + Math.cos(cam.yaw) * lookAhead + rnx * sideOff;
+    const cy = car.y + Math.sin(cam.yaw) * lookAhead + rny * sideOff;
+    const ll = worldToLatLng(cx, cy);
+    try {
+      openDataMap.jumpTo({ center: [ll.lng, ll.lat], zoom, bearing, pitch });
+    } catch (_) {}
+  }
+
+  function drawMapProjectedCar(sx, sy, sc, kind, color, braking, isPlayer = false) {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(sc, sc);
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath(); ctx.ellipse(0, 4, kind === 'scooter' ? 7 : 16, kind === 'scooter' ? 4 : 8, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (isPlayer) {
+      ctx.strokeStyle = car.proximityWarn > 0.25 ? 'rgba(239,68,68,0.85)' : 'rgba(56,189,248,0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(0, 2, 23, 12, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    if (kind === 'peach') {
+      ctx.fillStyle = '#ff85c4'; roundRectPath(ctx, -13, -10, 26, 14, 5); ctx.fill();
+      ctx.fillStyle = '#2c2654'; ctx.fillRect(-14, -2, 28, 5);
+      // Dual exhausts
+      [-8, 8].forEach(ex => {
+        ctx.fillStyle = '#27272a'; ctx.beginPath(); ctx.arc(ex, 2, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f5c518'; ctx.lineWidth = 1.6; ctx.stroke();
+      });
+      // Golden head + crown + swaying ponytail
+      ctx.fillStyle = '#f9cf28'; ctx.beginPath(); ctx.arc(0, -14, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5be14'; ctx.beginPath(); ctx.arc(0, -22, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f8ca22'; ctx.beginPath(); ctx.ellipse(car.ponytailSway * 10, -10, 4.5, 7, car.ponytailSway * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (kind === 'scooter') {
+      ctx.fillStyle = color; roundRectPath(ctx, -5, -10, 10, 12, 3); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -14, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (kind === 'bus') {
+      ctx.fillStyle = '#f8fafc'; roundRectPath(ctx, -16, -32, 32, 34, 4); ctx.fill();
+      ctx.fillStyle = '#16a34a'; ctx.fillRect(-16, -12, 32, 8);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-13, -28, 26, 11);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-14, -2, 6, 3); ctx.fillRect(8, -2, 6, 3);
+      ctx.restore();
+      return;
+    }
+
+    if (kind === 'truck') {
+      ctx.fillStyle = '#2563eb'; roundRectPath(ctx, -14, -24, 28, 26, 4); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-12, -22, 24, 14);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-12, -2, 5, 3); ctx.fillRect(7, -2, 5, 3);
+      ctx.restore();
+      return;
+    }
+
+    const bodyCol = kind === 'taxi' ? '#facc15' : (kind === 'suv' ? '#f8fafc' : color);
+    const roofCol = kind === 'taxi' ? '#fde047' : (kind === 'suv' ? '#e2e8f0' : color);
+    ctx.fillStyle = bodyCol; roundRectPath(ctx, -14, -14, 28, 16, 5); ctx.fill();
+    ctx.fillStyle = roofCol; roundRectPath(ctx, -11, -22, 22, 10, 4); ctx.fill();
+    ctx.fillStyle = '#0f172a'; roundRectPath(ctx, -9, -20, 18, 7, 2); ctx.fill();
+    if (kind === 'taxi') {
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(-5, -26, 10, 4);
+    }
+    ctx.fillStyle = braking ? '#ff2a2a' : '#ef4444';
+    ctx.fillRect(-12, -5, 7, 3.2); ctx.fillRect(5, -5, 7, 3.2);
+    ctx.restore();
+  }
+
+  function renderOpenDataOverlay(vw, vh, th, inTunnel) {
+    ctx.clearRect(0, 0, vw, vh);
+
+    // 1. Subtle Top Atmospheric Horizon Mist OR 3D Concrete Tunnel Interior Framing!
+    if (inTunnel) {
+      // Dark arched concrete tunnel enclosure with animated overhead amber LEDs!
+      const tg = ctx.createLinearGradient(0, 0, 0, vh * 0.55);
+      tg.addColorStop(0, 'rgba(6, 10, 18, 0.94)');
+      tg.addColorStop(0.55, 'rgba(15, 23, 38, 0.58)');
+      tg.addColorStop(1, 'rgba(15, 23, 38, 0)');
+      ctx.fillStyle = tg;
+      ctx.fillRect(0, 0, vw, vh * 0.55);
+
+      // Left & right tunnel walls vignette
+      const lg = ctx.createLinearGradient(0, 0, vw * 0.22, 0);
+      lg.addColorStop(0, 'rgba(12, 18, 30, 0.85)'); lg.addColorStop(1, 'rgba(12, 18, 30, 0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, vw * 0.22, vh);
+      const rg = ctx.createLinearGradient(vw, 0, vw * 0.78, 0);
+      rg.addColorStop(0, 'rgba(12, 18, 30, 0.85)'); rg.addColorStop(1, 'rgba(12, 18, 30, 0)');
+      ctx.fillStyle = rg; ctx.fillRect(vw * 0.78, 0, vw * 0.22, vh);
+
+      // Streaming overhead amber tunnel LEDs!
+      const tPhase = (performance.now() * 0.0025 * Math.max(0.4, car.speed / 160)) % 1;
+      for (let k = 0; k < 5; k++) {
+        const f = (k + tPhase) / 5; // 0 = far horizon, 1 = close overhead
+        const ly = vh * (0.34 - f * 0.30);
+        const spread = vw * (0.06 + f * 0.34);
+        const r = 2 + f * 7;
+        ctx.fillStyle = `rgba(251, 191, 36, ${0.45 + f * 0.5})`;
+        ctx.beginPath(); ctx.arc(vw * 0.5 - spread, ly, r, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(vw * 0.5 + spread, ly, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      const hg = ctx.createLinearGradient(0, 0, 0, vh * 0.16);
+      hg.addColorStop(0, th.skyTop);
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, vw, vh * 0.16);
+    }
+
+    // Subtle night/tunnel headlight cone from bottom hood
+    if (cameraMode === 'shoulder' && (th.headlights || inTunnel)) {
+      const hl = ctx.createLinearGradient(0, vh * 0.85, 0, vh * 0.45);
+      hl.addColorStop(0, 'rgba(255, 248, 200, 0.20)');
+      hl.addColorStop(1, 'rgba(255, 248, 200, 0)');
+      ctx.fillStyle = hl;
+      ctx.beginPath();
+      ctx.moveTo(vw * 0.36, vh * 0.85); ctx.lineTo(vw * 0.64, vh * 0.85);
+      ctx.lineTo(vw * 0.86, vh * 0.45); ctx.lineTo(vw * 0.14, vh * 0.45);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 2. Project dynamic world entities onto real MapLibre OpenData coordinates!
+    const projectLL = (lat, lng) => {
+      try {
+        const pt = openDataMap.project([lng, lat]);
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
+        if (pt.x < -140 || pt.x > vw + 140 || pt.y < -80 || pt.y > vh + 120) return null;
+        return pt;
+      } catch (_) { return null; }
+    };
+
+    const fwdX = Math.cos(cam.yaw), fwdY = Math.sin(cam.yaw);
+    const items = [];
+    const visAhead = 520;
+
+    // AI traffic on real road!
+    for (const ai of aiCars) {
+      const ds = ai.s - car.s;
+      if (ds < -25 || ds > visAhead) continue;
+      const dx = ai.x - car.x, dy = ai.y - car.y;
+      const fwd = dx * fwdX + dy * fwdY;
+      if (fwd < (cameraMode === 'shoulder' ? 6 : -30)) continue;
+      const ll = worldToLatLng(ai.x, ai.y);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'ai', pt, obj: ai });
+    }
+
+    // Collectibles
+    for (const pk of pickups) {
+      if (!pk.active) continue;
+      const ds = pk.s - car.s;
+      if (ds < -10 || ds > visAhead) continue;
+      const fwd = (pk.x - car.x) * fwdX + (pk.y - car.y) * fwdY;
+      if (fwd < 6) continue;
+      const ll = worldToLatLng(pk.x, pk.y);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'pickup', pt, obj: pk });
+    }
+
+    // Taiwan Overhead Freeway Gantries & eTag Gantry
+    for (const g of gantries) {
+      const ds = g.s - car.s;
+      if (ds < 5 || ds > visAhead) continue;
+      const p = sampleSpineAtS(g.s);
+      const fwd = (p.x - car.x) * fwdX + (p.y - car.y) * fwdY;
+      if (fwd < 10) continue;
+      const ll = worldToLatLng(p.x, p.y);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'gantry', pt, obj: g });
+    }
+    for (const eg of etagGantries) {
+      const ds = eg.s - car.s;
+      if (ds < 5 || ds > visAhead) continue;
+      const p = sampleSpineAtS(eg.s);
+      const fwd = (p.x - car.x) * fwdX + (p.y - car.y) * fwdY;
+      if (fwd < 10) continue;
+      const ll = worldToLatLng(p.x, p.y);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'gantry', pt, obj: { kind: 'freeway', title: '⚡ eTag 電子計程收費', sub: '國道三號自動感應', color: '#0284c7' } });
+    }
+
+    // Speed cameras & Traffic lights
+    for (const sc of speedCameras) {
+      const ds = sc.s - car.s;
+      if (ds < 5 || ds > visAhead) continue;
+      const p = sampleSpineAtS(sc.s);
+      const fwd = (p.x - car.x) * fwdX + (p.y - car.y) * fwdY;
+      if (fwd < 8) continue;
+      const ll = worldToLatLng(p.x + p.nx * 14, p.y + p.ny * 14);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'cam', pt, obj: sc });
+    }
+    for (const tl of trafficLights) {
+      const ds = tl.s - car.s;
+      if (ds < 5 || ds > visAhead) continue;
+      const p = sampleSpineAtS(tl.s);
+      const fwd = (p.x - car.x) * fwdX + (p.y - car.y) * fwdY;
+      if (fwd < 8) continue;
+      const ll = worldToLatLng(p.x, p.y);
+      const pt = projectLL(ll.lat, ll.lng);
+      if (pt) items.push({ dist: fwd, type: 'light', pt, obj: tl });
+    }
+
+    // Hero Landmarks on real GPS pins!
+    for (const b of buildings) {
+      if (!b.label || !b.lat) continue;
+      const ds = b.s - car.s;
+      if (ds < -20 || ds > visAhead * 1.25) continue;
+      const pt = projectLL(b.lat, b.lng);
+      if (pt) items.push({ dist: Math.max(20, ds), type: 'landmark', pt, obj: b });
+    }
+
+    // Player car in Chase / Amap mode
+    if (cameraMode !== 'shoulder') {
+      const carLL = worldToLatLng(car.x, car.y);
+      const pt = projectLL(carLL.lat, carLL.lng);
+      if (pt) items.push({ dist: 0, type: 'player', pt, obj: car });
+    }
+
+    items.sort((a, b) => b.dist - a.dist);
+
+    for (const it of items) {
+      const sc = clamp(95 / Math.max(28, it.dist + 22), 0.34, 1.45);
+      if (it.type === 'ai') {
+        drawMapProjectedCar(it.pt.x, it.pt.y, sc, it.obj.kind, it.obj.color, it.obj.braking, false);
+      } else if (it.type === 'player') {
+        const pSc = cameraMode === 'chase' ? 1.25 : 0.92;
+        drawMapProjectedCar(it.pt.x, it.pt.y, pSc, selectedVehicle, '#ffffff', car.braking, true);
+      } else if (it.type === 'pickup') {
+        const bobY = Math.sin(it.obj.phase) * 5;
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.36)';
+        ctx.beginPath(); ctx.arc(it.pt.x, it.pt.y - 12 * sc + bobY, 15 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.font = `${Math.max(14, Math.round(24 * sc))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(it.obj.kind === 'boba' ? '🧋' : '☕', it.pt.x, it.pt.y - 4 * sc + bobY);
+      } else if (it.type === 'gantry') {
+        const g = it.obj;
+        const lift = 44 * sc;
+        ctx.save();
+        ctx.translate(it.pt.x, it.pt.y - lift);
+        ctx.scale(clamp(sc, 0.5, 1.15), clamp(sc, 0.5, 1.15));
+        ctx.font = 'bold 13px sans-serif';
+        const tw = Math.max(ctx.measureText(g.title).width, ctx.measureText(g.sub || '').width) + 24;
+        ctx.fillStyle = g.kind === 'portal' ? 'rgba(15, 23, 42, 0.92)' : (g.color || '#0a7a42');
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        roundRectPath(ctx, -tw / 2, -20, tw, 40, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+        ctx.fillText(g.title, 0, -2);
+        if (g.sub) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '10.5px sans-serif'; ctx.fillText(g.sub, 0, 13); }
+        ctx.restore();
+      } else if (it.type === 'cam') {
+        ctx.save();
+        ctx.translate(it.pt.x, it.pt.y - 24 * sc);
+        const sz = Math.max(16, 24 * sc);
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 2;
+        roundRectPath(ctx, -sz / 2, -sz / 2, sz, sz, 4); ctx.fill(); ctx.stroke();
+        ctx.font = `bold ${Math.round(sz * 0.65)}px sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText('📷', 0, sz * 0.24);
+        ctx.restore();
+      } else if (it.type === 'light') {
+        const st = getTrafficLightState(it.obj, tripTimer);
+        ctx.save();
+        ctx.translate(it.pt.x, it.pt.y - 36 * sc);
+        const bw = Math.max(30, 44 * sc), bh = Math.max(12, 16 * sc);
+        ctx.fillStyle = '#0f172a'; roundRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 5); ctx.fill();
+        [{ dx: -0.3, on: st === 'red', c: '#ef4444' }, { dx: 0, on: st === 'yellow', c: '#facc15' }, { dx: 0.3, on: st === 'green', c: '#22c55e' }].forEach(l => {
+          ctx.fillStyle = l.on ? l.c : 'rgba(255,255,255,0.14)';
+          ctx.beginPath(); ctx.arc(bw * l.dx, 0, bh * 0.34, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      } else if (it.type === 'landmark') {
+        const b = it.obj;
+        ctx.save();
+        ctx.translate(it.pt.x, it.pt.y - 36 * sc);
+        ctx.font = 'bold 12px sans-serif';
+        const lw = ctx.measureText(b.label).width + 18;
+        ctx.fillStyle = b.kind === 'dest78' ? '#d97706' : (b.kind === 'hospital' ? '#15803d' : '#0284c7');
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        roundRectPath(ctx, -lw / 2, -14, lw, 26, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(b.label, 0, 3);
+        ctx.restore();
+      }
+    }
+
+    // 3. First-Person Over-the-Shoulder Cockpit & Hood Overlay!
+    if (cameraMode === 'shoulder') {
+      drawOverShoulderOverlay(vw, vh, th, inTunnel);
+    }
+  }
+
   function render() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const vw = canvas.width / dpr, vh = canvas.height / dpr;
@@ -1853,6 +2476,14 @@
     const sx = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
     const sy = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
     ctx.translate(sx, sy);
+
+    if (useOpenDataMap && openDataMap) {
+      syncOpenDataMapCamera();
+      renderOpenDataOverlay(vw, vh, th, inTunnel);
+      ctx.restore();
+      drawMiniMap();
+      return;
+    }
 
     prepare3DCamera(vw, vh);
     draw3DSkyAndMountains(th, inTunnel);
@@ -2153,12 +2784,18 @@
     document.querySelectorAll('.car-card').forEach(el => el.classList.toggle('selected', el.dataset.car === v));
   };
   window.setTheme = (k) => {
+    if (!THEMES[k]) k = 'night';
     activeThemeKey = k;
-    ['night', 'day', 'dusk'].forEach(t => {
+    ['night', 'day', 'satellite', 'emap'].forEach(t => {
       const btn = document.getElementById(`m-theme-${t}`);
       if (btn) btn.classList.toggle('active', t === k);
     });
-    document.getElementById('btn-theme').innerHTML = `${THEMES[k].label.split(' ')[0]}<span class="hidden sm:inline"> ${THEMES[k].label.split(' ')[1]}</span>`;
+    const parts = THEMES[k].label.split(' ');
+    document.getElementById('btn-theme').innerHTML = `${parts[0]}<span class="hidden sm:inline"> ${parts[1] || ''}</span>`;
+    if (useOpenDataMap && openDataMap) {
+      openDataStyleLoaded = false;
+      try { openDataMap.setStyle(buildMapLibreStyle(k)); } catch (_) {}
+    }
   };
   window.cycleCameraMode = () => {
     const ord = ['shoulder', 'chase', 'amap'];
@@ -2175,9 +2812,9 @@
     showToast(meta.toast, 'text-sky-200');
   };
   window.cycleTheme = () => {
-    const ord = ['night', 'day', 'dusk'];
+    const ord = ['night', 'day', 'satellite', 'emap'];
     window.setTheme(ord[(ord.indexOf(activeThemeKey) + 1) % ord.length]);
-    showToast(`切換主題：${THEMES[activeThemeKey].label}`, 'text-sky-200');
+    showToast(`切換圖層：${THEMES[activeThemeKey].label}`, 'text-sky-200');
   };
   window.toggleVoice = () => {
     voiceEnabled = !voiceEnabled;
@@ -2195,7 +2832,7 @@
     document.getElementById('finish-modal').classList.remove('flex');
     const hint = document.getElementById('hud-auto-hint');
     if (hint) hint.textContent = cameraMode === 'shoulder' ? '越肩視角' : (cameraMode === 'chase' ? '追尾視角' : '3D車道');
-    showToast('👁️ 第一人稱越肩導航啟動！', 'text-sky-200');
+    showToast(useOpenDataMap ? '🗺️ OpenData 3D 實景導航啟動！' : '👁️ 第一人稱越肩導航啟動！', 'text-sky-200');
     speakNav('導航開始，從新店長春路十五巷四號出發，往汐止建成路七十八號');
   };
   window.restartTrip = () => window.startTrip();
@@ -2314,6 +2951,9 @@
     canvas.width = Math.floor(window.innerWidth * dpr);
     canvas.height = Math.floor(window.innerHeight * dpr);
     if (!joy.active) positionJoyHome();
+    if (openDataMap && typeof openDataMap.resize === 'function') {
+      try { openDataMap.resize(); } catch (_) {}
+    }
   }
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
@@ -2321,6 +2961,8 @@
   buildRoadSpline();
   resetTripState();
   resizeCanvas();
+  initOpenDataMap();
+  fetchOSRMRoute();
 
   let lastT = performance.now();
   function loop(now) {
