@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>真實路線駕駛｜新店長春路15巷4號 → 汐止建成路78號</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
+      background: #13221a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 30, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f4f8fb;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+    .gps-banner {
+      background: linear-gradient(135deg, rgba(11, 107, 63, 0.95), rgba(8, 76, 44, 0.95));
+      border: 1.5px solid rgba(170, 245, 200, 0.45);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      color: #ffffff;
+    }
+    .btn-hud {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f4f8fb;
+      transition: transform 0.12s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-hud:hover { background: rgba(255, 255, 255, 0.2); }
+    .btn-hud:active { transform: scale(0.94); }
+    .btn-hud.active {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: rgba(167, 243, 208, 0.8);
+      color: #fff;
+      font-weight: 700;
+    }
+    /* MMO 360° Floating Virtual Joystick */
+    #mmo-joy-zone {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 52vw;
+      height: 55vh;
+      max-width: 340px;
+      max-height: 320px;
+      touch-action: none;
+      z-index: 19;
+    }
+    #mmo-joy-base {
+      position: absolute;
+      width: 132px;
+      height: 132px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 30, 0.62) 72%, rgba(52, 211, 153, 0.28) 100%);
+      border: 2px solid rgba(167, 243, 208, 0.42);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.42), inset 0 0 18px rgba(52, 211, 153, 0.14);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    #mmo-joy-base.active {
+      border-color: rgba(110, 231, 183, 0.92);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.4), inset 0 0 20px rgba(52, 211, 153, 0.25);
+    }
+    #mmo-joy-ring {
+      position: absolute;
+      inset: 9px;
+      border-radius: 9999px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.24);
+      pointer-events: none;
+    }
+    #mmo-joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #a7f3d0 0%, #10b981 52%, #047857 100%);
+      border: 2.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.5), 0 0 14px rgba(16, 185, 129, 0.5);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .rc-btn {
+      background: rgba(18, 26, 34, 0.82);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      color: #f4f8fb;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.2);
+      transition: transform 0.08s ease, background 0.08s ease;
+      touch-action: none;
+    }
+    .rc-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(16, 185, 129, 0.88);
+      border-color: #d1fae5;
+    }
+    .mmo-skill-btn {
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.46), inset 0 1.5px 0 rgba(255,255,255,0.3);
+      transition: transform 0.08s ease, filter 0.08s ease;
+    }
+    .mmo-skill-btn.pressed {
+      transform: scale(0.9);
+      filter: brightness(1.18);
+    }
+    .btn-boost {
+      background: linear-gradient(145deg, #fbbf24, #ea580c);
+      border: 2px solid #fef08a;
+      color: #291002;
+      font-weight: 800;
+    }
+    .btn-horn {
+      background: linear-gradient(145deg, #38bdf8, #2563eb);
+      border: 2px solid #bae6fd;
+      color: #ffffff;
+      font-weight: 800;
+    }
+    #steer-pad {
+      touch-action: none;
+      background: rgba(18, 26, 34, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+    }
+    .steer-half.pressed {
+      background: rgba(16, 185, 129, 0.85);
+      color: #fff;
+    }
+    .modal-card {
+      background: rgba(14, 22, 29, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(167, 243, 208, 0.26);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      color: #f4f8fb;
+    }
+    .car-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .car-card:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(110, 231, 183, 0.55);
+    }
+    .car-card.selected {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      65% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .toast-pop { animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes flashCam {
+      0% { opacity: 0.92; }
+      100% { opacity: 0; }
+    }
+    .cam-flash { animation: flashCam 0.55s ease-out forwards; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .safe-top {
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-left: max(10px, env(safe-area-inset-left));
+      padding-right: max(10px, env(safe-area-inset-right));
+    }
+    .safe-bottom {
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+    @media (max-height: 490px) {
+      #hud-bottom-left { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Speed camera white flash overlay -->
+    <div id="camera-flash" class="pointer-events-none fixed inset-0 bg-white opacity-0 z-40"></div>
+
+    <!-- Top Navigation & Utility HUD -->
+    <div id="hud-top" class="pointer-events-none safe-top absolute top-0 left-0 right-0 sm:p-3 flex items-start justify-between gap-2 z-10">
+      <!-- Left: Google Maps Style Turn-by-Turn GPS Banner + Real km Progress -->
+      <div class="pointer-events-auto flex flex-col gap-1.5 min-w-0 max-w-[68vw] sm:max-w-md">
+        <div class="gps-banner rounded-2xl px-3 py-2 flex items-center gap-2.5">
+          <div id="gps-icon" class="shrink-0 w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-lg font-black">↱</div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 text-xs text-emerald-100/90 font-semibold">
+              <span id="gps-road-tag" class="px-1.5 py-0.5 rounded bg-black/25 text-emerald-200 whitespace-nowrap">長春路15巷</span>
+              <span id="gps-dist-next" class="tabular-nums truncate">出發：新店長春路15巷4號</span>
+            </div>
+            <div id="gps-instruction" class="font-extrabold text-sm sm:text-base text-white truncate">右轉長春路，續行新坡一街</div>
+          </div>
+        </div>
+
+        <!-- Real Route Progress Bar (0.0 -> 21.7 km) -->
+        <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5 text-xs">
+          <span class="font-mono font-bold tabular-nums text-emerald-300 shrink-0" id="hud-km">0.0 / 21.7 km</span>
+          <div class="flex-1 h-2 rounded-full bg-white/15 overflow-hidden relative">
+            <div id="hud-progress-fill" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-300" style="width: 0%"></div>
+          </div>
+          <span class="font-mono tabular-nums text-amber-300 shrink-0" id="hud-timer">00:00</span>
+        </div>
+      </div>
+
+      <!-- Right: Utility Controls -->
+      <div class="pointer-events-auto flex flex-col items-end gap-1.5">
+        <div class="glass-panel rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 text-xs">
+          <button id="btn-cam" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換導航視角 (C)" onclick="toggleCameraOrientation()">🧭<span class="hidden sm:inline"> 車頭</span></button>
+          <button id="btn-touch-toggle" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換操作模式" onclick="cycleTouchControlMode()">🕹️ 搖桿</button>
+          <button id="btn-reset" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="重新出發 (R)" onclick="restartTrip()">🔄</button>
+          <button id="btn-sound" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="開關音效 (M)" onclick="toggleSound()">🔊</button>
+        </div>
+        <div class="glass-panel rounded-xl px-2.5 py-1 flex items-center gap-2 text-xs">
+          <span class="text-amber-300 font-bold tabular-nums" id="hud-score">⭐ 0</span>
+          <span class="text-white/20">|</span>
+          <span class="text-sky-300 font-semibold tabular-nums" id="hud-etag">eTag $0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Event Toast -->
+    <div id="center-banner" class="pointer-events-none absolute top-32 sm:top-24 left-1/2 -translate-x-1/2 z-20 hidden">
+      <div id="center-banner-inner" class="toast-pop glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-extrabold tracking-wide border border-emerald-300/45 whitespace-nowrap"></div>
+    </div>
+
+    <!-- Bottom-Left: Speedometer + Speed Limit Sign + Turbo Bar -->
+    <div id="hud-bottom-left" class="pointer-events-none absolute bottom-3 left-3 z-10">
+      <div class="glass-panel rounded-2xl px-3 py-2 w-44 sm:w-56 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-baseline gap-1">
+            <span id="hud-speed" class="text-2xl sm:text-3xl font-black tabular-nums text-white leading-none">0</span>
+            <span class="text-xs text-slate-300 font-semibold">km/h</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div id="hud-limit-ring" class="w-8 h-8 rounded-full bg-white border-[3px] border-red-600 flex items-center justify-center text-xs font-black text-slate-900 tabular-nums shadow">40</div>
+            <span id="hud-zone-badge" class="text-xs font-bold px-1.5 py-0.5 rounded bg-white/10 text-emerald-300">長春路</span>
+          </div>
+        </div>
+        <div class="w-full h-2 rounded-full bg-black/50 overflow-hidden border border-white/15">
+          <div id="hud-boost-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-orange-500 transition-[width] duration-75" style="width: 100%"></div>
+        </div>
+        <div class="hidden sm:flex justify-between text-xs text-slate-300/75 pt-1 border-t border-white/10">
+          <span>WASD/方向鍵 駕駛</span>
+          <span>Space 加速 · H 喇叭</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Google Maps Style Real-Geometry Mini-Map -->
+    <div id="minimap-wrap" class="pointer-events-none absolute bottom-3 right-3 z-10 hidden sm:block">
+      <div class="glass-panel rounded-2xl p-1.5">
+        <canvas id="minimap-canvas" width="156" height="176" class="rounded-xl block"></canvas>
+      </div>
+    </div>
+
+    <!-- Touch Mode 1: MMO 360° Floating Virtual Joystick + Right Skill Buttons -->
+    <div id="mmo-controls" class="pointer-events-none fixed inset-0 z-20 hidden">
+      <div id="mmo-joy-zone" class="pointer-events-auto">
+        <div id="mmo-joy-base">
+          <div id="mmo-joy-ring"></div>
+          <div id="mmo-joy-knob"></div>
+        </div>
+      </div>
+      <div class="pointer-events-auto safe-bottom fixed bottom-0 right-0 flex items-end gap-3 p-4 sm:p-6">
+        <div class="flex flex-col items-center gap-2.5 mb-1">
+          <button id="mmo-horn" class="mmo-skill-btn btn-horn w-14 h-14 text-xs leading-tight">
+            <span class="text-base">📢</span>
+            <span>喇叭</span>
+          </button>
+          <button id="mmo-brake" class="mmo-skill-btn rc-btn w-12 h-12 text-xs leading-tight">
+            <span>▼</span>
+            <span>煞車</span>
+          </button>
+        </div>
+        <button id="mmo-boost" class="mmo-skill-btn btn-boost w-20 h-20 text-xs leading-tight">
+          <span class="text-2xl">⚡</span>
+          <span class="font-black text-sm">加速</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Touch Mode 2: Classic RC Steering + Gas/Brake -->
+    <div id="touch-controls" class="pointer-events-none safe-bottom absolute bottom-0 left-0 right-0 sm:px-6 flex items-end justify-between z-20 hidden">
+      <div class="pointer-events-auto">
+        <div id="steer-pad" class="flex items-stretch rounded-3xl overflow-hidden" style="width: 164px; height: 78px;">
+          <div id="rc-left" class="steer-half flex-1 flex items-center justify-center text-2xl font-black text-emerald-100 border-r border-white/15">◀</div>
+          <div id="rc-right" class="steer-half flex-1 flex items-center justify-center text-2xl font-black text-emerald-100">▶</div>
+        </div>
+      </div>
+      <div class="pointer-events-auto flex items-end gap-2">
+        <div class="flex flex-col gap-2">
+          <div class="flex gap-2">
+            <button id="rc-horn" class="rc-btn btn-horn w-14 h-12 rounded-2xl flex items-center justify-center text-xs">📢喇叭</button>
+            <button id="rc-boost" class="rc-btn btn-boost w-14 h-12 rounded-2xl flex items-center justify-center text-xs">⚡衝刺</button>
+          </div>
+          <button id="rc-down" class="rc-btn w-full h-12 rounded-2xl flex items-center justify-center text-sm font-bold">▼ 煞車 / 倒車</button>
+        </div>
+        <button id="rc-up" class="rc-btn rounded-3xl flex flex-col items-center justify-center text-xl font-extrabold" style="width: 74px; height: 106px;">
+          <span>▲</span>
+          <span class="text-xs mt-1">油門</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start Modal -->
+    <div id="start-modal" class="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[4px]">
+      <div class="modal-card rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-full px-3 py-1">
+            🗺️ 依 Google 地圖真實路線與經緯度建模 · 21.7 km
+          </div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">新店 → 汐止 真實路線駕駛</h1>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            從 <b class="text-emerald-300">長春路15巷4號（大地世紀）</b> 出發：新坡一街 → 中興路一、二段 → 上國道三號 26K → <b>木柵隧道(1848m)</b> → <b>木柵交流道(動物園旁)</b> → <b>福德隧道(1720m)</b> → 南港系統 → 下 <b>12K 新台五路</b> → <b>魚中魚左轉南興路</b> → <b>下寮橋・大同路二段</b> → 左轉建成路經過<b>國泰醫院</b>，抵達 <b class="text-amber-300">建成路78號（青年守則）</b>！
+          </p>
+        </div>
+
+        <!-- Vehicle Selection -->
+        <div>
+          <div class="text-xs font-bold text-slate-300 mb-2">選擇你的座駕</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button class="car-card selected rounded-2xl p-2.5 text-center" data-car="suv" onclick="pickVehicle('suv')">
+              <canvas id="prev-suv" width="64" height="44" class="mx-auto"></canvas>
+              <div class="font-bold text-xs sm:text-sm text-white mt-1">白色休旅車</div>
+              <div class="text-xs text-slate-400">穩重好操控</div>
+            </button>
+            <button class="car-card rounded-2xl p-2.5 text-center" data-car="taxi" onclick="pickVehicle('taxi')">
+              <canvas id="prev-taxi" width="64" height="44" class="mx-auto"></canvas>
+              <div class="font-bold text-xs sm:text-sm text-amber-300 mt-1">台灣小黃</div>
+              <div class="text-xs text-slate-400">靈活超車王</div>
+            </button>
+            <button class="car-card rounded-2xl p-2.5 text-center" data-car="peach" onclick="pickVehicle('peach')">
+              <canvas id="prev-peach" width="64" height="44" class="mx-auto"></canvas>
+              <div class="font-bold text-xs sm:text-sm text-pink-300 mt-1">碧姬遙控車</div>
+              <div class="text-xs text-slate-400">彩蛋超高速</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs text-slate-200/90 space-y-1">
+          <div>🕹️ <b>MMO 360° 浮動虛擬搖桿</b>：左手任意滑動即往該方向轉向行駛（預設「車頭朝上」導航視角，右上可切「朝北」）</div>
+          <div>🧋 沿途撿取珍奶／咖啡補加速，按 📢 喇叭可提醒慢車讓道！</div>
+        </div>
+
+        <button onclick="startTrip()" class="w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #10b981, #059669 55%, #0ea5e9);">
+          發動引擎，依導航出發！🚗💨
+        </button>
+      </div>
+    </div>
+
+    <!-- Arrival Finish Modal -->
+    <div id="finish-modal" class="absolute inset-0 z-30 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-[4px]">
+      <div class="modal-card rounded-3xl max-w-md w-full p-6 text-center space-y-4">
+        <div class="text-5xl">🏁🎉</div>
+        <div>
+          <h2 class="text-2xl font-black text-white">抵達汐止區建成路78號！</h2>
+          <p id="fin-subtitle" class="text-sm text-emerald-300 mt-1">順利停靠青年守則社區門口，一路平安！</p>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-2.5">
+            <div class="text-xs text-slate-300">行車時間</div>
+            <div id="fin-time" class="text-base font-black tabular-nums text-amber-300 mt-0.5">--</div>
+          </div>
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-2.5">
+            <div class="text-xs text-slate-300">旅程分數</div>
+            <div id="fin-score" class="text-base font-black tabular-nums text-emerald-300 mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-2.5">
+            <div class="text-xs text-slate-300">eTag 過路費</div>
+            <div id="fin-etag" class="text-base font-black tabular-nums text-sky-300 mt-0.5">$15</div>
+          </div>
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-2.5">
+            <div class="text-xs text-slate-300">測速拍照</div>
+            <div id="fin-cams" class="text-base font-black tabular-nums text-pink-300 mt-0.5">0 張</div>
+          </div>
+        </div>
+        <div id="fin-best-note" class="text-xs text-amber-200/90"></div>
+        <div class="flex gap-2.5 pt-1">
+          <button onclick="restartTrip()" class="flex-1 py-3 rounded-2xl font-extrabold text-sm text-white shadow-lg transition active:scale-95" style="background: linear-gradient(135deg, #10b981, #059669);">再開一趟 🔄</button>
+          <button onclick="openStartModal()" class="px-4 py-3 rounded-2xl font-bold text-sm btn-hud">換台車</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimap-canvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  // =========================================================================
+  // 1. REAL GOOGLE MAPS WGS84 ROUTE POLYLINE (21.7 km)
+  //    Start: 24.9554369°N, 121.549478°E (新北市新店區長春路15巷4號 大地世紀)
+  //    End:   25.0732977°N, 121.6628603°E (新北市汐止區建成路78號 青年守則)
+  // =========================================================================
+  const ORIGIN_LAT = 24.9554369;
+  const ORIGIN_LNG = 121.549478;
+  // Equirectangular meters -> game world pixels (1.12 px/m gives crisp road width vs real 21.7km scale!)
+  const METERS_PER_LAT = 111132;
+  const METERS_PER_LNG = 100720; // cos(25.0°)*111320
+  const WORLD_SCALE = 0.92;      // ~20,000 px total drivable world (~60-75s full real drive!)
+
+  function latLngToWorld(lat, lng) {
+    return {
+      x: (lng - ORIGIN_LNG) * METERS_PER_LNG * WORLD_SCALE,
+      y: -(lat - ORIGIN_LAT) * METERS_PER_LAT * WORLD_SCALE
+    };
+  }
+
+  // Exact real-world route nodes traced from Google Maps directions (via 國道3號, 21.7 km):
+  // 長春路15巷4號 -> 長春路 -> 新坡一街 -> 中興路一段/二段 -> 國3新店交流道(26K) -> 木柵休息區(25K)
+  // -> 木柵隧道(1848m) -> 木柵交流道(20K, 動物園旁) -> 福德隧道(1720m) -> 南港系統(16K)
+  // -> 南港交流道(14K) -> 下12K新台五路交流道 -> 新台五路一段 -> 魚中魚左轉南興路
+  // -> 下寮橋/大同路二段(汐止車站) -> 左轉建成路(汐止國泰醫院) -> 建成路78號(青年守則)
+  const REAL_GPS_NODES = [
+    // Segment 1: 長春路15巷4號 (大地世紀) -> 長春路 -> 新坡一街 (1.7 km NW hillside road)
+    { lat: 24.95544, lng: 121.54948, hw: 74,  zone: 'xinpo',     limit: 30, road: '長春路15巷' },
+    { lat: 24.95690, lng: 121.54985, hw: 76,  zone: 'xinpo',     limit: 40, road: '長春路' },
+    { lat: 24.95980, lng: 121.54760, hw: 78,  zone: 'xinpo',     limit: 40, road: '新坡一街' },
+    { lat: 24.96280, lng: 121.54530, hw: 80,  zone: 'xinpo',     limit: 40, road: '新坡一街' },
+    { lat: 24.96570, lng: 121.54320, hw: 82,  zone: 'xinpo',     limit: 40, road: '新坡一街' },
+    // Right turn onto 中興路一段 -> 中興路二段 (北103鄉道, 750m NE)
+    { lat: 24.96880, lng: 121.54580, hw: 92,  zone: 'zhongxing', limit: 50, road: '中興路一段' },
+    { lat: 24.97210, lng: 121.54740, hw: 96,  zone: 'zhongxing', limit: 50, road: '中興路二段' },
+    // Left turn onto 國道3號 新店交流道北上匝道 (26K, 1.4 km curving East)
+    { lat: 24.97460, lng: 121.55080, hw: 92,  zone: 'ramp_on',   limit: 60, road: '新店交流道匝道' },
+    { lat: 24.97560, lng: 121.55780, hw: 112, zone: 'ramp_on',   limit: 80, road: '國道3號 26K' },
+    // Segment 2: 國道3號北上 — sweeping East past 木柵休息區 (25K) into 木柵隧道 (23.7K-21.9K, 1848m)
+    { lat: 24.97650, lng: 121.56680, hw: 128, zone: 'freeway',   limit: 100, road: '國道3號 木柵休息區' },
+    { lat: 24.97760, lng: 121.57620, hw: 124, zone: 'tunnel_mz', limit: 90,  road: '木柵隧道' },
+    { lat: 24.98060, lng: 121.58580, hw: 124, zone: 'tunnel_mz', limit: 90,  road: '木柵隧道' },
+    { lat: 24.98740, lng: 121.59240, hw: 124, zone: 'tunnel_mz', limit: 90,  road: '木柵隧道' },
+    // Exit 木柵隧道 -> 景美溪橋 -> 木柵交流道 (20.7K, 25.00194, 121.59472) right beside 臺北市立動物園!
+    { lat: 24.99520, lng: 121.59420, hw: 128, zone: 'freeway',   limit: 100, road: '景美溪橋' },
+    { lat: 25.00194, lng: 121.59472, hw: 132, zone: 'freeway',   limit: 100, road: '木柵交流道 20K' },
+    // Enter 福德隧道 (19.9K-18.2K, 1720m) heading NNE under 南港山系!
+    { lat: 25.00920, lng: 121.59740, hw: 124, zone: 'tunnel_fd', limit: 90,  road: '福德隧道' },
+    { lat: 25.01760, lng: 121.60080, hw: 124, zone: 'tunnel_fd', limit: 90,  road: '福德隧道' },
+    { lat: 25.02540, lng: 121.60620, hw: 124, zone: 'tunnel_fd', limit: 90,  road: '福德隧道' },
+    // Exit 福德隧道 -> 南深路 (16.7K) -> 南港系統交流道 (16.4K, 25.03599, 121.62088, 往國5宜蘭)
+    { lat: 25.03180, lng: 121.61380, hw: 128, zone: 'freeway',   limit: 100, road: '國道3號 南深路' },
+    { lat: 25.03599, lng: 121.62088, hw: 132, zone: 'freeway',   limit: 100, road: '南港系統 16K' },
+    // eTag gantry -> 南港交流道 (14.7K) -> sweeping NE to Exit 12-新台五路!
+    { lat: 25.04320, lng: 121.62380, hw: 128, zone: 'freeway',   limit: 100, road: '國道3號 南港段' },
+    { lat: 25.05040, lng: 121.62640, hw: 128, zone: 'freeway',   limit: 100, road: '南港交流道 14K' },
+    { lat: 25.05620, lng: 121.63260, hw: 120, zone: 'ramp_off',  limit: 70,  road: '12K 新台五路出口' },
+    // Segment 3: 新台五路一段 (台5線, 1.0 km ENE past 遠雄/汐科)
+    { lat: 25.05960, lng: 121.63980, hw: 98,  zone: 'xintai5',   limit: 50,  road: '新台五路一段' },
+    { lat: 25.06260, lng: 121.64720, hw: 98,  zone: 'xintai5',   limit: 50,  road: '新台五路一段' },
+    // Left turn right after 魚中魚水族大賣場 -> 南興路 (280m NNW, slightly spacious for smooth driving!)
+    { lat: 25.06580, lng: 121.64620, hw: 86,  zone: 'nanxing',   limit: 40,  road: '南興路' },
+    // Right turn onto 下寮橋 / 大同路二段 (台5甲線, 1.7 km ENE past 台鐵汐止車站!)
+    { lat: 25.06720, lng: 121.65240, hw: 94,  zone: 'datong',    limit: 50,  road: '下寮橋・大同路二段' },
+    { lat: 25.06920, lng: 121.65940, hw: 94,  zone: 'datong',    limit: 50,  road: '大同路二段' },
+    { lat: 25.07083, lng: 121.66500, hw: 94,  zone: 'datong',    limit: 50,  road: '大同路二段(汐止站)' },
+    // Left turn onto 建成路 (270m NNW past 汐止國泰綜合醫院 -> 建成路78號 青年守則 on right!)
+    { lat: 25.07250, lng: 121.66410, hw: 86,  zone: 'jiancheng', limit: 40,  road: '建成路(國泰醫院)' },
+    { lat: 25.07440, lng: 121.66286, hw: 90,  zone: 'finish',    limit: 30,  road: '建成路78號' }
+  ];
+
+  // Real geography polylines for the Google-Maps-style minimap (Rivers & Connecting Freeways!)
+  const MAP_RIVERS = [
+    // 新店溪 (Xindian River)
+    [[24.948, 121.536], [24.960, 121.536], [24.976, 121.530], [24.996, 121.528], [25.018, 121.522]],
+    // 景美溪 (Jingmei River flowing under Freeway 3 near Taipei Zoo & Muzha!)
+    [[25.002, 121.622], [25.001, 121.595], [24.997, 121.572], [24.988, 121.548], [24.991, 121.532]],
+    // 基隆河 (Keelung River curving right around Xizhi & Jiancheng Rd!)
+    [[25.056, 121.592], [25.064, 121.618], [25.073, 121.644], [25.076, 121.661], [25.074, 121.676], [25.084, 121.688]]
+  ];
+  const MAP_OTHER_HIGHWAYS = [
+    // 國道五號 (Freeway 5 branching SE from 南港系統)
+    [[25.036, 121.621], [25.025, 121.638], [25.006, 121.656], [24.990, 121.676]],
+    // 國道一號 (Freeway 1 running through Neihu -> Xizhi System -> Wudu)
+    [[25.062, 121.588], [25.068, 121.620], [25.0725, 121.6456], [25.081, 121.674]]
+  ];
+
+  const TOTAL_REAL_KM = 21.7;
+  const spine = [];
+  let totalArcLen = 0;
+
+  function catmullRom(p0, p1, p2, p3, t) {
+    const t2 = t * t, t3 = t2 * t;
+    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+  }
+
+  function buildRoadSpline() {
+    spine.length = 0;
+    const pts = REAL_GPS_NODES.map(n => ({ ...n, ...latLngToWorld(n.lat, n.lng) }));
+    const dense = [];
+    const perSeg = 20;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let k = 0; k < perSeg; k++) {
+        const t = k / perSeg;
+        dense.push({
+          x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
+          y: catmullRom(p0.y, p1.y, p2.y, p3.y, t),
+          hw: p1.hw + (p2.hw - p1.hw) * t,
+          zone: t < 0.5 ? p1.zone : p2.zone,
+          limit: t < 0.5 ? p1.limit : p2.limit,
+          road: t < 0.5 ? p1.road : p2.road
+        });
+      }
+    }
+    const last = pts[pts.length - 1];
+    dense.push({ x: last.x, y: last.y, hw: last.hw, zone: last.zone, limit: last.limit, road: last.road });
+
+    // Resample uniformly every 32px
+    const step = 32;
+    let accum = 0;
+    spine.push({ ...dense[0], s: 0 });
+    for (let i = 1; i < dense.length; i++) {
+      const a = dense[i - 1], b = dense[i];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d < 0.001) continue;
+      accum += d;
+      while (accum >= step) {
+        accum -= step;
+        const f = 1 - accum / d;
+        spine.push({
+          x: a.x + (b.x - a.x) * f,
+          y: a.y + (b.y - a.y) * f,
+          hw: a.hw + (b.hw - a.hw) * f,
+          zone: f < 0.5 ? a.zone : b.zone,
+          limit: f < 0.5 ? a.limit : b.limit,
+          road: f < 0.5 ? a.road : b.road,
+          s: spine.length * step
+        });
+      }
+    }
+    totalArcLen = spine[spine.length - 1].s;
+
+    for (let i = 0; i < spine.length; i++) {
+      const prev = spine[Math.max(0, i - 1)];
+      const next = spine[Math.min(spine.length - 1, i + 1)];
+      const dx = next.x - prev.x, dy = next.y - prev.y;
+      const len = Math.hypot(dx, dy) || 1;
+      spine[i].tx = dx / len;
+      spine[i].ty = dy / len;
+      spine[i].nx = -spine[i].ty;
+      spine[i].ny = spine[i].tx;
+    }
+  }
+
+  function sampleSpineAtS(sVal) {
+    const c = Math.max(0, Math.min(totalArcLen - 1, sVal));
+    const idxF = c / 32;
+    const i0 = Math.min(spine.length - 2, Math.floor(idxF));
+    const f = idxF - i0;
+    const a = spine[i0], b = spine[i0 + 1];
+    const tx = a.tx + (b.tx - a.tx) * f;
+    const ty = a.ty + (b.ty - a.ty) * f;
+    const tl = Math.hypot(tx, ty) || 1;
+    return {
+      x: a.x + (b.x - a.x) * f,
+      y: a.y + (b.y - a.y) * f,
+      tx: tx / tl, ty: ty / tl,
+      nx: -ty / tl, ny: tx / tl,
+      hw: a.hw + (b.hw - a.hw) * f,
+      zone: a.zone, limit: a.limit, road: a.road, idx: i0
+    };
+  }
+
+  // Helper: find spine arc-length s closest to a real WGS84 (lat, lng) landmark!
+  function findSForLatLng(lat, lng) {
+    const pt = latLngToWorld(lat, lng);
+    let bestI = 0, bestD2 = Infinity;
+    for (let i = 0; i < spine.length; i++) {
+      const d2 = (spine[i].x - pt.x) ** 2 + (spine[i].y - pt.y) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; bestI = i; }
+    }
+    return spine[bestI].s;
+  }
+
+  // =========================================================================
+  // 2. AUTHENTIC GOOGLE-MAPS TURN-BY-TURN NAVIGATION & LANDMARKS
+  // =========================================================================
+  let milestones = [];
+  let roadSigns = [];
+  let buildings = [];
+  let etagGantries = [];
+  let speedCameras = [];
+  let trafficLights = [];
+  let pickups = [];
+  let aiCars = [];
+  let particles = [];
+  let jingmeiBridgeS = 0;
+  let xialiaoBridgeS = 0;
+
+  function buildWorldDecorAndEvents() {
+    const sStart     = 0;
+    const sXinpo     = findSForLatLng(24.95980, 121.54760);
+    const sZhongxing = findSForLatLng(24.96880, 121.54580);
+    const sRampOn    = findSForLatLng(24.97460, 121.55080);
+    const sMuzhaRest = findSForLatLng(24.97650, 121.56680);
+    const sMzTunnel  = findSForLatLng(24.97760, 121.57620);
+    jingmeiBridgeS   = findSForLatLng(24.99520, 121.59420);
+    const sMzInter   = findSForLatLng(25.00194, 121.59472);
+    const sFdTunnel  = findSForLatLng(25.00920, 121.59740);
+    const sNgSystem  = findSForLatLng(25.03599, 121.62088);
+    const sEtag      = findSForLatLng(25.04320, 121.62380);
+    const sNgInter   = findSForLatLng(25.05040, 121.62640);
+    const sExit12    = findSForLatLng(25.05620, 121.63260);
+    const sXintai5   = findSForLatLng(25.05960, 121.63980);
+    const sFishCorner= findSForLatLng(25.06260, 121.64720);
+    const sNanxing   = findSForLatLng(25.06580, 121.64620);
+    xialiaoBridgeS   = findSForLatLng(25.06720, 121.65240);
+    const sXizhiSta  = findSForLatLng(25.07083, 121.66500);
+    const sCathay    = findSForLatLng(25.07250, 121.66410);
+    const sFinish    = totalArcLen * 0.985;
+
+    milestones = [
+      { s: sStart,      road: '長春路15巷4號', text: '從大地世紀出發，右轉長春路', icon: '🏠' },
+      { s: sXinpo,      road: '新坡一街',      text: '沿新坡一街下山 (1.7 km)，準備右轉中興路', icon: '⬆️' },
+      { s: sZhongxing,  road: '中興路一/二段', text: '右轉中興路一段/北103鄉道，靠左續行二段', icon: '↱' },
+      { s: sRampOn,     road: '新店交流道 26K',text: '左切上國道三號北上匝道（收費路段）', icon: '↰' },
+      { s: sMuzhaRest,  road: '國道3號 25K',   text: '匯入國道三號往木柵，經過木柵休息區', icon: '🛣️' },
+      { s: sMzTunnel,   road: '木柵隧道',      text: '進入木柵隧道 (1,848m) — 頭燈自動開啟', icon: '🚇' },
+      { s: jingmeiBridgeS, road: '景美溪橋',   text: '出隧道跨景美溪！右側往深坑，左側動物園', icon: '🐼' },
+      { s: sMzInter,    road: '木柵交流道 20K',text: '直行續走國道三號，前方進入福德隧道', icon: '⬆️' },
+      { s: sFdTunnel,   road: '福德隧道',      text: '進入福德隧道 (1,720m) — 保持安全車距', icon: '🚇' },
+      { s: sNgSystem,   road: '南港系統 16K',  text: '經過南港系統（往國5宜蘭），直行往汐止', icon: '⬆️' },
+      { s: sEtag,       road: '國道3號 eTag',  text: '通過 eTag 電子收費門架，準備靠右', icon: '⚡' },
+      { s: sExit12,     road: '12K 新台五路',  text: '靠右下 12-新台五路出口往汐止市區', icon: '↘️' },
+      { s: sXintai5,    road: '新台五路一段',  text: '匯入台5線新台五路一段（遠雄/汐科）', icon: '⬆️' },
+      { s: sFishCorner, road: '魚中魚路口',    text: '經過右側「魚中魚水族大賣場」後左轉南興路！', icon: '↰' },
+      { s: sNanxing,    road: '南興路',        text: '續行南興路，前方右轉下寮橋／大同路二段', icon: '↱' },
+      { s: xialiaoBridgeS, road: '大同路二段', text: '右轉下寮橋・台5甲線大同路二段 (1.7 km)', icon: '🚆' },
+      { s: sXizhiSta,   road: '汐止火車站',    text: '經過汐止車站高架，前方左轉進入建成路', icon: '↰' },
+      { s: sCathay,     road: '建成路・國泰醫院', text: '左轉建成路！經過國泰醫院，右側抵達 78 號', icon: '🏥' },
+      { s: sFinish,     road: '建成路78號',    text: '抵達終點：汐止區建成路78號（青年守則）🏁', icon: '🏁' }
+    ].sort((a, b) => a.s - b.s);
+
+    roadSigns = [
+      { s: sStart + 120,     type: 'street',  side: -1, title: '長春路15巷4號', sub: '新店美潭里・大地世紀', color: '#0b6b3f' },
+      { s: sXinpo + 180,     type: 'street',  side: 1,  title: '新坡一街 1.7km', sub: '往中興路一段', color: '#0b6b3f' },
+      { s: sZhongxing + 60,  type: 'street',  side: 1,  title: '中興路一段 / 北103', sub: '靠左兩線續行中興路二段', color: '#1d4ed8' },
+      { s: sRampOn + 80,     type: 'gantry',  title: '國道3號 新店交流道 26K ↑', sub: '北上：木柵 · 南港 · 汐止', color: '#0a7a42' },
+      { s: sMuzhaRest,       type: 'street',  side: 1,  title: '25K 木柵休息區 ↗', sub: '國道3號北上', color: '#0a7a42' },
+      { s: sMzTunnel,        type: 'tunnel_portal', title: '木柵隧道  1,848m', sub: '請開頭燈 · 禁止變換車道' },
+      { s: sMzInter,         type: 'gantry',  title: '20K 木柵交流道  ↗ 國3甲 深坑', sub: '↖ 臺北市立動物園 · ↑ 南港 汐止', color: '#0a7a42' },
+      { s: sFdTunnel,        type: 'tunnel_portal', title: '福德隧道  1,720m', sub: '請開頭燈 · 限速 90' },
+      { s: sNgSystem,        type: 'gantry',  title: '16K 南港系統  ↗ 國5 宜蘭', sub: '↑ 直行：14K 南港 · 12K 新台五路', color: '#0a7a42' },
+      { s: sNgInter,         type: 'gantry',  title: '14K 南港交流道', sub: '前方 2km 靠右下 12K 新台五路', color: '#0a7a42' },
+      { s: sExit12,          type: 'gantry',  title: '12K 新台五路交流道 ↘', sub: '汐止 · 遠雄廣場 · 汐科', color: '#0a7a42' },
+      { s: sXintai5 + 220,   type: 'street',  side: -1, title: '遠雄 U-Town · 汐科站', sub: '新台五路一段 / 台5線', color: '#0369a1' },
+      { s: sFishCorner - 60, type: 'petshop', side: 1,  title: '🐟 魚中魚水族大賣場', sub: '過路口左轉 → 南興路', color: '#0284c7' },
+      { s: xialiaoBridgeS,   type: 'street',  side: 1,  title: '下寮橋・大同路二段', sub: '台5甲線 往汐止火車站', color: '#0e7490' },
+      { s: sXizhiSta - 80,   type: 'street',  side: -1, title: '🚆 台鐵汐止車站', sub: '前方左轉建成路', color: '#1d4ed8' },
+      { s: sCathay - 30,     type: 'hospital',side: -1, title: '汐止國泰綜合醫院', sub: '建成路59巷2號', color: '#15803d' },
+      { s: sFinish - 20,     type: 'finish',  side: 1,  title: '汐止區建成路 78 號', sub: '青年守則社區 🏁', color: '#d97706' }
+    ];
+
+    etagGantries = [
+      { s: sEtag, triggered: false, fee: 15 }
+    ];
+
+    speedCameras = [
+      { s: (sMuzhaRest + sMzTunnel) * 0.5, limit: 100, triggered: false, label: '國3 木柵段測速' },
+      { s: (xialiaoBridgeS + sXizhiSta) * 0.5, limit: 55, triggered: false, label: '汐止大同路測速' }
+    ];
+
+    trafficLights = [
+      { s: sZhongxing + 180, phaseOffset: 0.5, penalized: false, boosted: false },
+      { s: sXintai5 + 480,   phaseOffset: 3.8, penalized: false, boosted: false },
+      { s: sXizhiSta - 160,  phaseOffset: 1.6, penalized: false, boosted: false }
+    ];
+
+    // Procedural roadside scenery matching real terrain (Hillside villas -> Muzha hills -> Xizhi city!)
+    buildings = [];
+    let seed = 2026;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+
+    for (let i = 2; i < spine.length - 3; i += 4) {
+      const pt = spine[i];
+      if (pt.zone === 'tunnel_mz' || pt.zone === 'tunnel_fd') continue;
+      if (Math.abs(pt.s - jingmeiBridgeS) < 220) continue;
+
+      const isUrban = ['zhongxing', 'xintai5', 'nanxing', 'datong', 'jiancheng', 'finish'].includes(pt.zone);
+      const isVilla = pt.zone === 'xinpo';
+
+      for (const side of [-1, 1]) {
+        if (!isUrban && !isVilla && rand() < 0.32) continue;
+        const dist = pt.hw + (isUrban ? 56 + rand() * 34 : 74 + rand() * 88);
+        const bx = pt.x + pt.nx * side * dist;
+        const by = pt.y + pt.ny * side * dist;
+        const ang = Math.atan2(pt.ty, pt.tx);
+
+        if (isVilla) {
+          // Hillside villas (大地世紀 / 名人鄉村) + mountain trees along 新坡一街
+          if (rand() < 0.48) {
+            buildings.push({ kind: 'villa', x: bx, y: by, angle: ang, w: 54 + rand() * 26, h: 42 + rand() * 18 });
+          } else {
+            buildings.push({ kind: 'tree', x: bx, y: by, r: 22 + rand() * 20, color: rand() < 0.5 ? '#1f6137' : '#2a7545' });
+          }
+        } else if (isUrban) {
+          const isStore = rand() < 0.16;
+          const cols = ['#d6ccc2', '#cbd5e1', '#e2d5c3', '#c7d2d9', '#dcd0c0'];
+          buildings.push({
+            kind: isStore ? (rand() < 0.5 ? 'seven' : 'family') : 'building',
+            x: bx, y: by, angle: ang,
+            w: 58 + rand() * 44, h: 44 + rand() * 34,
+            color: cols[Math.floor(rand() * cols.length)]
+          });
+        } else {
+          buildings.push({ kind: 'tree', x: bx, y: by, r: 24 + rand() * 26, color: rand() < 0.5 ? '#1d5a34' : '#276c40' });
+        }
+      }
+    }
+
+    // Iconic Hero Landmarks placed at their real sides!
+    // 1. 魚中魚水族大賣場-汐止店 (on RIGHT side of 新台五路 right before turning left onto 南興路!)
+    const fishPt = sampleSpineAtS(sFishCorner - 50);
+    buildings.push({
+      kind: 'petshop',
+      x: fishPt.x + fishPt.nx * (fishPt.hw + 74),
+      y: fishPt.y + fishPt.ny * (fishPt.hw + 74),
+      angle: Math.atan2(fishPt.ty, fishPt.tx),
+      w: 132, h: 78
+    });
+
+    // 2. 汐止國泰綜合醫院 (on LEFT side of 建成路)
+    const hospPt = sampleSpineAtS(sCathay - 20);
+    buildings.push({
+      kind: 'hospital',
+      x: hospPt.x - hospPt.nx * (hospPt.hw + 82),
+      y: hospPt.y - hospPt.ny * (hospPt.hw + 82),
+      angle: Math.atan2(hospPt.ty, hospPt.tx),
+      w: 150, h: 90
+    });
+
+    // 3. Destination: 汐止區建成路78號 青年守則社區 (on RIGHT side, matching Google Maps "Destination will be on the right"!)
+    const finPt = sampleSpineAtS(sFinish);
+    buildings.push({
+      kind: 'dest78',
+      x: finPt.x + finPt.nx * (finPt.hw + 78),
+      y: finPt.y + finPt.ny * (finPt.hw + 78),
+      angle: Math.atan2(finPt.ty, finPt.tx),
+      w: 158, h: 90
+    });
+
+    // Pickups: Bubble Tea 🧋 & Convenience Store Coffee ☕
+    pickups = [];
+    [0.08, 0.17, 0.26, 0.36, 0.47, 0.57, 0.68, 0.77, 0.86, 0.93].forEach((f, idx) => {
+      const p = sampleSpineAtS(totalArcLen * f);
+      const laneOff = ((idx % 3) - 1) * (p.hw * 0.45);
+      pickups.push({
+        x: p.x + p.nx * laneOff,
+        y: p.y + p.ny * laneOff,
+        kind: idx % 2 === 0 ? 'boba' : 'coffee',
+        active: true,
+        phase: idx * 0.9
+      });
+    });
+
+    // Dynamic Taiwan Traffic
+    aiCars = [];
+    const totalTraffic = 38;
+    for (let i = 0; i < totalTraffic; i++) {
+      const frac = 0.04 + (i / totalTraffic) * 0.90 + (rand() - 0.5) * 0.012;
+      const sPos = clamp(frac, 0.035, 0.945) * totalArcLen;
+      const sp = sampleSpineAtS(sPos);
+      const isFwy = sp.zone === 'freeway' || sp.zone.startsWith('tunnel');
+      const lanes = isFwy ? [-0.62, 0, 0.62] : [-0.46, 0.46];
+      const laneRatio = lanes[Math.floor(rand() * lanes.length)];
+      let kind = 'sedan';
+      const r = rand();
+      if (!isFwy && r < 0.34) kind = 'scooter';
+      else if (r < 0.52) kind = 'taxi';
+      else if (r < 0.68) kind = 'truck';
+      else if (r < 0.80) kind = 'bus';
+
+      const baseSpd = isFwy
+        ? (kind === 'bus' || kind === 'truck' ? 290 : 355 + rand() * 85)
+        : (kind === 'scooter' ? 205 + rand() * 45 : 170 + rand() * 50);
+
+      const sedanColors = ['#e2e8f0', '#64748b', '#1e293b', '#dc2626', '#2563eb', '#94a3b8'];
+      aiCars.push({
+        s: sPos,
+        laneRatio,
+        speed: baseSpd,
+        baseSpeed: baseSpd,
+        kind,
+        color: sedanColors[Math.floor(rand() * sedanColors.length)],
+        radius: kind === 'bus' ? 28 : (kind === 'scooter' ? 12 : 22),
+        x: sp.x, y: sp.y, angle: Math.atan2(sp.ty, sp.tx),
+        nearMissed: false
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. STATE, PLAYER CAR & AUDIO
+  // =========================================================================
+  const VEHICLES = {
+    suv:   { name: '白色休旅車', maxCity: 425, maxFreeway: 615, accel: 690, turn: 3.15, boostMul: 1.28 },
+    taxi:  { name: '台灣小黃',   maxCity: 460, maxFreeway: 650, accel: 770, turn: 3.55, boostMul: 1.32 },
+    peach: { name: '碧姬遙控車', maxCity: 495, maxFreeway: 700, accel: 870, turn: 3.95, boostMul: 1.38 }
+  };
+
+  let selectedVehicle = 'suv';
+  let gameState = 'menu';
+  let camOrientMode = 'heading'; // Default to GPS Heading-Up ('heading') so real turns feel just like Google Maps Navigation!
+  let touchControlMode = 'off';
+  let soundEnabled = true;
+
+  let tripTimer = 0, score = 0, etagFee = 0, cameraTickets = 0, lastMilestoneIdx = -1;
+  let bestTime = parseFloat(localStorage.getItem('xd_xz_real_best_time') || '0');
+
+  const cam = { x: 0, y: 0, angle: 0, zoom: 1.0, shake: 0 };
+  const car = {
+    x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0, visualSteer: 0,
+    ponytailSway: 0, ponytailVel: 0, boostFuel: 100, boostActive: false,
+    radius: 21, segIdx: 1, s: 0, zone: 'xinpo', limit: 30, road: '長春路15巷',
+    bumpCD: 0, hornTimer: 0
+  };
+  const keys = { up: false, down: false, left: false, right: false, boost: false, horn: false };
+  const joy = { active: false, mag: 0, angle: 0 };
+
+  const AudioEngine = {
+    ctx: null, motorOsc: null, motorGain: null, ready: false,
+    init() {
+      if (this.ready) { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.motorGain = this.ctx.createGain();
+        this.motorGain.gain.value = 0;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass'; filt.frequency.value = 340;
+        this.motorOsc = this.ctx.createOscillator();
+        this.motorOsc.type = 'sawtooth'; this.motorOsc.frequency.value = 62;
+        this.motorOsc.connect(filt); filt.connect(this.motorGain); this.motorGain.connect(this.ctx.destination);
+        this.motorOsc.start(); this.ready = true;
+      } catch (_) {}
+    },
+    updateEngine(r, b) {
+      if (!this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (!soundEnabled || gameState !== 'playing') { this.motorGain.gain.setTargetAtTime(0, now, 0.06); return; }
+      const base = selectedVehicle === 'peach' ? 105 : 58;
+      this.motorOsc.frequency.setTargetAtTime(base + r * (selectedVehicle === 'peach' ? 185 : 110) + (b ? 48 : 0), now, 0.05);
+      this.motorGain.gain.setTargetAtTime(r > 0.03 ? (0.015 + r * 0.025 + (b ? 0.015 : 0)) : 0.004, now, 0.05);
+    },
+    playHorn() {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [415, 523].forEach(freq => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.06, now); g.gain.setValueAtTime(0.06, now + 0.14); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.23);
+      });
+    },
+    playETag() {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(2480, now);
+      g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.15);
+    },
+    playChime(pitch = 660) {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(pitch, now); o.frequency.setValueAtTime(pitch * 1.25, now + 0.07);
+      g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.25);
+    },
+    playBump() {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+      g.gain.setValueAtTime(0.15, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.13);
+    },
+    playShutter() {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(1200, now); o.frequency.exponentialRampToValueAtTime(200, now + 0.06);
+      g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.08);
+    },
+    playFanfare() {
+      if (!soundEnabled || !this.ready || !this.ctx) return;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        const now = this.ctx.currentTime + idx * 0.1, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.13, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + 0.36);
+      });
+    }
+  };
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  let bannerTimer = null;
+  function showToast(text, cls = 'text-emerald-200') {
+    const wrap = document.getElementById('center-banner');
+    const inner = document.getElementById('center-banner-inner');
+    inner.className = `toast-pop glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-extrabold tracking-wide border border-emerald-300/45 whitespace-nowrap ${cls}`;
+    inner.textContent = text;
+    wrap.classList.remove('hidden');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => wrap.classList.add('hidden'), 1900);
+  }
+
+  function triggerCameraFlash() {
+    const el = document.getElementById('camera-flash');
+    el.classList.remove('cam-flash'); void el.offsetWidth; el.classList.add('cam-flash');
+  }
+
+  function spawnParticles(x, y, count, colors, minSpd = 40, maxSpd = 180) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, spd = minSpd + Math.random() * (maxSpd - minSpd);
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        life: 0.25 + Math.random() * 0.35, maxLife: 0.6,
+        size: 3 + Math.random() * 4.5, color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+  }
+
+  function resetTripState() {
+    const start = spine[1];
+    car.x = start.x; car.y = start.y; car.vx = 0; car.vy = 0;
+    car.angle = Math.atan2(start.ty, start.tx);
+    car.speed = 0; car.visualSteer = 0; car.boostFuel = 100; car.boostActive = false;
+    car.segIdx = 1; car.s = start.s; car.zone = start.zone; car.limit = start.limit; car.road = start.road;
+    car.bumpCD = 0; car.hornTimer = 0;
+    cam.x = car.x; cam.y = car.y;
+    cam.angle = camOrientMode === 'heading' ? (-car.angle - Math.PI / 2) : 0;
+    cam.shake = 0;
+    tripTimer = 0; score = 0; etagFee = 0; cameraTickets = 0; lastMilestoneIdx = -1; particles = [];
+    buildWorldDecorAndEvents();
+  }
+
+  function getTrafficLightState(tl, t) {
+    const cyc = (t + tl.phaseOffset) % 10;
+    return cyc < 5.5 ? 'green' : (cyc < 7.0 ? 'yellow' : 'red');
+  }
+
+  // =========================================================================
+  // 4. PHYSICS & TRAFFIC UPDATE
+  // =========================================================================
+  function updatePhysics(dt) {
+    if (car.bumpCD > 0) car.bumpCD -= dt;
+    if (car.hornTimer > 0) car.hornTimer -= dt;
+
+    const spec = VEHICLES[selectedVehicle];
+    const isFwy = car.zone === 'freeway' || car.zone.startsWith('tunnel');
+    const maxBase = isFwy ? spec.maxFreeway : spec.maxCity;
+
+    let throttle = 0, steerInput = 0, usingJoy = false, sharpTurn = false;
+    if (gameState === 'playing') {
+      if (joy.active && joy.mag > 0.12 && !keys.down) {
+        usingJoy = true;
+        const worldJoyAngle = joy.angle - cam.angle;
+        const diff = Math.atan2(Math.sin(worldJoyAngle - car.angle), Math.cos(worldJoyAngle - car.angle));
+        steerInput = clamp(diff / 0.56, -1, 1);
+        sharpTurn = Math.abs(diff) > 1.7;
+        throttle = sharpTurn ? clamp(joy.mag * 0.62, 0.26, 0.68) : clamp(joy.mag * 1.15, 0.25, 1.0);
+      } else {
+        if (keys.up) throttle += 1;
+        if (keys.down) throttle -= 1;
+        if (keys.left) steerInput -= 1;
+        if (keys.right) steerInput += 1;
+      }
+
+      if (keys.horn && car.hornTimer <= 0) {
+        car.hornTimer = 0.55;
+        AudioEngine.playHorn();
+        showToast('📢 叭叭！借過一下～', 'text-sky-200');
+        for (const ai of aiCars) {
+          if (Math.hypot(ai.x - car.x, ai.y - car.y) < 220) {
+            ai.laneRatio = clamp(ai.laneRatio + (ai.laneRatio >= 0 ? 0.16 : -0.16), -0.72, 0.72);
+          }
+        }
+      }
+    }
+
+    const wantsBoost = gameState === 'playing' && keys.boost && car.boostFuel > 4 && throttle >= 0;
+    car.boostActive = wantsBoost;
+    if (car.boostActive) {
+      car.boostFuel = Math.max(0, car.boostFuel - 34 * dt);
+      throttle = Math.max(throttle, 1.25);
+    } else {
+      car.boostFuel = Math.min(100, car.boostFuel + 9 * dt);
+    }
+
+    const cosA = Math.cos(car.angle), sinA = Math.sin(car.angle);
+    const fwd = car.vx * cosA + car.vy * sinA;
+    const lat = -car.vx * sinA + car.vy * cosA;
+
+    let newFwd = fwd;
+    if (throttle > 0) newFwd += throttle * spec.accel * (car.boostActive ? 1.35 : 1) * dt;
+    else if (throttle < 0) newFwd += throttle * (fwd > 40 ? 960 : 420) * dt;
+    else { newFwd *= Math.pow(0.24, dt); if (Math.abs(newFwd) < 4) newFwd = 0; }
+
+    newFwd = clamp(newFwd, -180, maxBase * (car.boostActive ? spec.boostMul : 1));
+    car.visualSteer += (steerInput * 0.42 - car.visualSteer) * Math.min(1, dt * 14);
+    const spdFactor = usingJoy ? clamp(Math.abs(newFwd) / 90, 0.54, 1.0) : clamp(Math.abs(newFwd) / 130, 0.24, 1.0);
+    const turnRate = (usingJoy ? (sharpTurn ? spec.turn * 1.42 : spec.turn * 1.18) : spec.turn) * spdFactor;
+    if (Math.abs(newFwd) > 6 || Math.abs(throttle) > 0.05) {
+      car.angle += steerInput * turnRate * ((usingJoy || newFwd >= -5) ? 1 : -1) * dt;
+    }
+
+    const newLat = lat * Math.exp(-8.5 * dt);
+    const c2 = Math.cos(car.angle), s2 = Math.sin(car.angle);
+    car.vx = c2 * newFwd - s2 * newLat;
+    car.vy = s2 * newFwd + c2 * newLat;
+    car.x += car.vx * dt; car.y += car.vy * dt;
+    car.speed = Math.hypot(car.vx, car.vy);
+
+    const targetSway = clamp(-steerInput * 0.55 - (newLat / 320), -0.85, 0.85);
+    car.ponytailVel += ((targetSway - car.ponytailSway) * 55 - car.ponytailVel * 8) * dt;
+    car.ponytailSway += car.ponytailVel * dt;
+
+    if (car.boostActive && Math.random() < 0.75) {
+      particles.push({
+        x: car.x - c2 * 28, y: car.y - s2 * 28,
+        vx: -c2 * 140 + (Math.random() - 0.5) * 60, vy: -s2 * 140 + (Math.random() - 0.5) * 60,
+        life: 0.16, maxLife: 0.18, size: 5.5, color: Math.random() < 0.5 ? '#fbbf24' : '#38bdf8'
+      });
+    }
+
+    // Track nearest spline segment & soft guardrail containment
+    let bestIdx = car.segIdx, bestD2 = Infinity;
+    const lo = Math.max(0, car.segIdx - 20), hi = Math.min(spine.length - 1, car.segIdx + 28);
+    for (let i = lo; i <= hi; i++) {
+      const d2 = (car.x - spine[i].x) ** 2 + (car.y - spine[i].y) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+    }
+    car.segIdx = bestIdx;
+    const sp = spine[bestIdx];
+    car.s = sp.s; car.zone = sp.zone; car.limit = sp.limit; car.road = sp.road;
+
+    const dxC = car.x - sp.x, dyC = car.y - sp.y;
+    const latOffset = dxC * sp.nx + dyC * sp.ny;
+    const maxLat = sp.hw - car.radius * 0.75;
+    if (Math.abs(latOffset) > maxLat) {
+      const sign = latOffset > 0 ? 1 : -1;
+      const push = (Math.abs(latOffset) - maxLat) * sign;
+      car.x -= sp.nx * push; car.y -= sp.ny * push;
+      const vn = car.vx * sp.nx + car.vy * sp.ny;
+      if (vn * sign > 0) {
+        car.vx = (car.vx - sp.nx * vn * 1.15) * 0.92;
+        car.vy = (car.vy - sp.ny * vn * 1.15) * 0.92;
+        if (car.bumpCD <= 0 && Math.abs(vn) > 70) {
+          AudioEngine.playBump(); car.bumpCD = 0.2;
+          spawnParticles(car.x + sp.nx * sign * car.radius, car.y + sp.ny * sign * car.radius, 6, ['#fde047', '#ffffff']);
+        }
+      }
+    }
+    if (bestIdx <= 0) {
+      const fwdOff = dxC * sp.tx + dyC * sp.ty;
+      if (fwdOff < -10) {
+        car.x -= sp.tx * (fwdOff + 10); car.y -= sp.ty * (fwdOff + 10);
+        car.vx *= 0.4; car.vy *= 0.4;
+      }
+    }
+
+    // AI traffic update
+    for (const ai of aiCars) {
+      let tSpd = ai.baseSpeed;
+      for (const tl of trafficLights) {
+        const dL = tl.s - ai.s;
+        if (dL > 10 && dL < 130 && getTrafficLightState(tl, tripTimer) === 'red') tSpd = 0;
+      }
+      ai.speed += (tSpd - ai.speed) * Math.min(1, dt * 4);
+      ai.s += ai.speed * dt;
+      if (ai.s > totalArcLen * 0.95) ai.s = totalArcLen * 0.04;
+      const asp = sampleSpineAtS(ai.s);
+      ai.x = asp.x + asp.nx * (asp.hw * ai.laneRatio);
+      ai.y = asp.y + asp.ny * (asp.hw * ai.laneRatio);
+      ai.angle = Math.atan2(asp.ty, asp.tx);
+
+      if (gameState !== 'playing') continue;
+      const d = Math.hypot(car.x - ai.x, car.y - ai.y);
+      const minD = car.radius + ai.radius;
+      if (d < minD && d > 0.01) {
+        const nx = (car.x - ai.x) / d, ny = (car.y - ai.y) / d;
+        car.x += nx * (minD - d); car.y += ny * (minD - d);
+        car.vx = car.vx * 0.55 + nx * 130; car.vy = car.vy * 0.55 + ny * 130;
+        if (car.bumpCD <= 0) {
+          AudioEngine.playBump(); cam.shake = 7; car.bumpCD = 0.35;
+          spawnParticles((car.x + ai.x) / 2, (car.y + ai.y) / 2, 10, ['#fde047', '#f87171', '#ffffff']);
+          showToast('💥 小心擦撞！注意車距', 'text-rose-300');
+        }
+      } else if (!ai.nearMissed && d < minD + 30 && car.speed > 280 && Math.abs(car.s - ai.s) < 35) {
+        ai.nearMissed = true; score += 150; car.boostFuel = Math.min(100, car.boostFuel + 14);
+        AudioEngine.playChime(780); showToast('✨ 漂亮超車！+150', 'text-amber-300');
+      }
+    }
+
+    if (gameState === 'playing') {
+      tripTimer += dt;
+      const kmh = getDisplayKmh();
+
+      for (const p of pickups) {
+        p.phase += dt * 4;
+        if (p.active && Math.hypot(car.x - p.x, car.y - p.y) < car.radius + 24) {
+          p.active = false; score += 200; car.boostFuel = Math.min(100, car.boostFuel + 42);
+          AudioEngine.playChime(880); spawnParticles(p.x, p.y, 14, ['#fbbf24', '#34d399', '#ffffff']);
+          showToast(p.kind === 'boba' ? '🧋 珍奶補氣！+200' : '☕ 超商美式到手！+200', 'text-amber-200');
+        }
+      }
+      for (const eg of etagGantries) {
+        if (!eg.triggered && car.s >= eg.s) {
+          eg.triggered = true; etagFee += eg.fee; score += 200;
+          AudioEngine.playETag(); showToast(`⚡ eTag 感應「逼！」過路費 NT$${eg.fee}`, 'text-sky-200');
+        }
+      }
+      for (const sc of speedCameras) {
+        if (!sc.triggered && Math.abs(car.s - sc.s) < 35) {
+          sc.triggered = true;
+          if (kmh > sc.limit + 14) {
+            cameraTickets++; AudioEngine.playShutter(); triggerCameraFlash();
+            showToast(`📸 咔擦！${sc.label}拍到 ${kmh} km/h！`, 'text-rose-200');
+          } else {
+            score += 250; AudioEngine.playChime(740); showToast('✅ 乖乖守法通過測速！+250', 'text-emerald-200');
+          }
+        }
+      }
+      for (const tl of trafficLights) {
+        if (Math.abs(car.s - tl.s) < 28) {
+          const st = getTrafficLightState(tl, tripTimer);
+          if (st === 'red' && !tl.penalized && kmh > 18) {
+            tl.penalized = true; AudioEngine.playBump(); showToast('🔴 闖紅燈啦！注意路口安全', 'text-rose-300');
+          } else if (st === 'green' && !tl.boosted) {
+            tl.boosted = true; score += 120; car.boostFuel = Math.min(100, car.boostFuel + 15);
+            AudioEngine.playChime(620); showToast('🟢 綠燈順行！+120', 'text-emerald-200');
+          }
+        }
+      }
+      for (let m = milestones.length - 1; m >= 0; m--) {
+        if (car.s >= milestones[m].s) {
+          if (m > lastMilestoneIdx) {
+            lastMilestoneIdx = m;
+            if (m > 0) showToast(`${milestones[m].icon} ${milestones[m].road}`, 'text-emerald-200');
+          }
+          break;
+        }
+      }
+      if (car.s >= totalArcLen * 0.986) finishTrip();
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      particles[i].x += particles[i].vx * dt; particles[i].y += particles[i].vy * dt;
+      particles[i].life -= dt; if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+
+    // Smooth camera (Heading-Up aligns road direction gently ahead!)
+    cam.shake = Math.max(0, cam.shake - dt * 20);
+    cam.x += (car.x + car.vx * 0.22 - cam.x) * Math.min(1, dt * 6.5);
+    cam.y += (car.y + car.vy * 0.22 - cam.y) * Math.min(1, dt * 6.5);
+
+    const roadHeading = Math.atan2(sp.ty, sp.tx);
+    const targetCamAngle = camOrientMode === 'heading' ? (-roadHeading - Math.PI / 2) : 0;
+    const aDiff = Math.atan2(Math.sin(targetCamAngle - cam.angle), Math.cos(targetCamAngle - cam.angle));
+    cam.angle += aDiff * Math.min(1, dt * 4.5);
+
+    const targetZoom = 1.02 - clamp(car.speed / 2200, 0, 0.24);
+    cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 3.0);
+    AudioEngine.updateEngine(car.speed / 620, car.boostActive);
+  }
+
+  function getDisplayKmh() { return Math.round((car.speed / 600) * 112); }
+
+  function finishTrip() {
+    gameState = 'finished';
+    AudioEngine.playFanfare();
+    spawnParticles(car.x, car.y, 44, ['#34d399', '#fbbf24', '#f472b6', '#38bdf8'], 80, 320);
+
+    const timeBonus = Math.max(200, Math.round((110 - tripTimer) * 18));
+    score += 1000 + timeBonus - cameraTickets * 100;
+    const isNewBest = bestTime === 0 || tripTimer < bestTime;
+    if (isNewBest) { bestTime = tripTimer; localStorage.setItem('xd_xz_real_best_time', bestTime.toFixed(1)); }
+
+    document.getElementById('fin-time').textContent = formatTime(tripTimer);
+    document.getElementById('fin-score').textContent = `${Math.max(0, score)}`;
+    document.getElementById('fin-etag').textContent = `$${etagFee}`;
+    document.getElementById('fin-cams').textContent = `${cameraTickets} 張`;
+    document.getElementById('fin-subtitle').textContent =
+      cameraTickets === 0 ? '零超速完美抵達建成路78號（青年守則）！🌟' : `順利抵達建成路78號！（途中收了 ${cameraTickets} 張測速紀念照 😄）`;
+    document.getElementById('fin-best-note').textContent =
+      isNewBest ? `🏆 刷新個人最快紀錄：${formatTime(bestTime)}！` : `目前個人最快紀錄：${formatTime(bestTime)}`;
+
+    const modal = document.getElementById('finish-modal');
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+  }
+
+  // =========================================================================
+  // 5. RENDERING — ROADS, RIVERS, TUNNELS, REAL LANDMARKS & GOOGLE-MAPS MINIMAP
+  // =========================================================================
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  function drawRoadSurface(startIdx, endIdx) {
+    // 1. Jingmei River under 景美溪橋 (near 木柵交流道 & 臺北市立動物園)
+    const jmIdx = Math.floor(jingmeiBridgeS / 32);
+    if (endIdx >= jmIdx - 12 && startIdx <= jmIdx + 12) {
+      const mp = spine[clamp(jmIdx, 0, spine.length - 1)];
+      ctx.save();
+      ctx.translate(mp.x, mp.y);
+      ctx.rotate(Math.atan2(mp.ty, mp.tx));
+      ctx.fillStyle = '#147a96';
+      ctx.fillRect(-165, -900, 330, 1800);
+      ctx.fillStyle = '#4e7a5b';
+      ctx.fillRect(-195, -900, 30, 1800);
+      ctx.fillRect(165, -900, 30, 1800);
+      ctx.restore();
+    }
+
+    // 2. Xialiao River / Keelung River edge near 下寮橋 & 建成路
+    const xlIdx = Math.floor(xialiaoBridgeS / 32);
+    if (endIdx >= xlIdx - 8 && startIdx <= xlIdx + 8) {
+      const mp = spine[clamp(xlIdx, 0, spine.length - 1)];
+      ctx.save();
+      ctx.translate(mp.x, mp.y);
+      ctx.rotate(Math.atan2(mp.ty, mp.tx));
+      ctx.fillStyle = '#1685a3';
+      ctx.fillRect(-80, -700, 160, 1400);
+      ctx.restore();
+    }
+
+    // 3. Road ribbon & markings
+    for (let i = startIdx; i < endIdx; i++) {
+      const a = spine[i], b = spine[i + 1];
+      const isTunnel = a.zone === 'tunnel_mz' || a.zone === 'tunnel_fd';
+      const isFwy = a.zone === 'freeway' || isTunnel;
+      const isBridge = Math.abs(a.s - jingmeiBridgeS) < 160 || Math.abs(a.s - xialiaoBridgeS) < 85;
+      const pad = isBridge ? 18 : (isFwy ? 14 : 11);
+
+      ctx.fillStyle = isBridge ? '#94a3b8' : (isTunnel ? '#1f2937' : (isFwy ? '#475569' : '#64748b'));
+      ctx.beginPath();
+      ctx.moveTo(a.x - a.nx * (a.hw + pad), a.y - a.ny * (a.hw + pad));
+      ctx.lineTo(a.x + a.nx * (a.hw + pad), a.y + a.ny * (a.hw + pad));
+      ctx.lineTo(b.x + b.nx * (b.hw + pad), b.y + b.ny * (b.hw + pad));
+      ctx.lineTo(b.x - b.nx * (b.hw + pad), b.y - b.ny * (b.hw + pad));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isTunnel ? '#1d232b' : (isFwy ? '#2c3440' : '#363e49');
+      ctx.beginPath();
+      ctx.moveTo(a.x - a.nx * a.hw, a.y - a.ny * a.hw);
+      ctx.lineTo(a.x + a.nx * a.hw, a.y + a.ny * a.hw);
+      ctx.lineTo(b.x + b.nx * b.hw, b.y + b.ny * b.hw);
+      ctx.lineTo(b.x - b.nx * b.hw, b.y - b.ny * b.hw);
+      ctx.closePath();
+      ctx.fill();
+
+      // Taiwan curbs & edge lines
+      ctx.strokeStyle = isFwy ? 'rgba(255,255,255,0.86)' : (i % 4 < 2 ? '#ef4444' : '#facc15');
+      ctx.lineWidth = isFwy ? 3.5 : 4;
+      ctx.beginPath();
+      ctx.moveTo(a.x - a.nx * (a.hw - 3), a.y - a.ny * (a.hw - 3));
+      ctx.lineTo(b.x - b.nx * (b.hw - 3), b.y - b.ny * (b.hw - 3));
+      ctx.moveTo(a.x + a.nx * (a.hw - 3), a.y + a.ny * (a.hw - 3));
+      ctx.lineTo(b.x + b.nx * (b.hw - 3), b.y + b.ny * (b.hw - 3));
+      ctx.stroke();
+
+      if (i % 2 === 0) {
+        ctx.strokeStyle = isFwy ? 'rgba(255,255,255,0.72)' : 'rgba(250, 204, 21, 0.78)';
+        ctx.lineWidth = 3;
+        if (isFwy) {
+          for (const lr of [-0.33, 0.33]) {
+            ctx.beginPath();
+            ctx.moveTo(a.x + a.nx * (a.hw * lr), a.y + a.ny * (a.hw * lr));
+            ctx.lineTo(b.x + b.nx * (b.hw * lr), b.y + b.ny * (b.hw * lr));
+            ctx.stroke();
+          }
+        } else {
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+
+      if (isTunnel && i % 4 === 0) {
+        for (const side of [-1, 1]) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(a.x + a.nx * side * (a.hw + 7), a.y + a.ny * side * (a.hw + 7), 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Start box: 新店區長春路15巷4號
+    if (startIdx <= 4) {
+      const s0 = spine[1];
+      ctx.save(); ctx.translate(s0.x, s0.y); ctx.rotate(Math.atan2(s0.ty, s0.tx));
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3; ctx.strokeRect(-42, -32, 84, 64);
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.16)'; ctx.fillRect(-42, -32, 84, 64);
+      ctx.restore();
+    }
+
+    // Arrival bay: 汐止區建成路78號 (青年守則)
+    const finIdx = Math.floor(spine.length * 0.985);
+    if (endIdx >= finIdx - 4) {
+      const fp = spine[clamp(finIdx, 0, spine.length - 1)];
+      const pulse = 0.65 + Math.sin(performance.now() * 0.008) * 0.35;
+      ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(Math.atan2(fp.ty, fp.tx));
+      for (let r = -5; r < 5; r++) {
+        for (let c = 0; c < 2; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#111827';
+          ctx.fillRect(-16 + c * 16, r * 18, 16, 18);
+        }
+      }
+      ctx.strokeStyle = `rgba(251, 191, 36, ${pulse})`; ctx.lineWidth = 5;
+      ctx.strokeRect(-22, -92, 44, 184);
+      ctx.restore();
+    }
+  }
+
+  function drawDecorBuildings() {
+    for (const b of buildings) {
+      if (Math.abs(b.x - cam.x) > 1050 || Math.abs(b.y - cam.y) > 1050) continue;
+      ctx.save(); ctx.translate(b.x, b.y);
+      if (b.kind === 'tree') {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.arc(6, 7, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(134, 239, 172, 0.25)'; ctx.beginPath(); ctx.arc(-b.r * 0.25, -b.r * 0.25, b.r * 0.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.rotate(b.angle);
+        ctx.fillStyle = 'rgba(0,0,0,0.34)'; roundRect(ctx, -b.w / 2 + 8, -b.h / 2 + 8, b.w, b.h, 8); ctx.fill();
+        if (b.kind === 'villa') {
+          ctx.fillStyle = '#e7d7c1'; roundRect(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 6); ctx.fill();
+          ctx.fillStyle = '#b45309'; roundRect(ctx, -b.w * 0.44, -b.h * 0.42, b.w * 0.88, b.h * 0.84, 4); ctx.fill();
+        } else if (b.kind === 'petshop') {
+          // 魚中魚貓狗水族大賣場-汐止店!
+          ctx.fillStyle = '#0284c7'; roundRect(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 10); ctx.fill();
+          ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3.5; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('🐟 魚中魚水族', 0, 5);
+        } else if (b.kind === 'hospital') {
+          ctx.fillStyle = '#f8fafc'; roundRect(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 10); ctx.fill();
+          ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 4; ctx.stroke();
+          ctx.fillStyle = '#16a34a'; ctx.fillRect(-14, -22, 28, 10); ctx.fillRect(-5, -31, 10, 28);
+          ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('汐止國泰醫院', 0, 22);
+        } else if (b.kind === 'dest78') {
+          ctx.fillStyle = '#fef3c7'; roundRect(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 10); ctx.fill();
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.stroke();
+          ctx.fillStyle = '#78350f'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('🏁 建成路78號', 0, -4);
+          ctx.font = 'bold 11px sans-serif'; ctx.fillText('青年守則社區', 0, 14);
+        } else {
+          ctx.fillStyle = b.color; roundRect(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 6); ctx.fill();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.16)'; ctx.fillRect(-b.w * 0.35, -b.h * 0.32, b.w * 0.7, b.h * 0.64);
+          if (b.kind === 'seven') {
+            ctx.fillStyle = '#f97316'; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, 6);
+            ctx.fillStyle = '#16a34a'; ctx.fillRect(-b.w / 2, -b.h / 2 + 6, b.w, 5);
+            ctx.fillStyle = '#dc2626'; ctx.fillRect(-b.w / 2, -b.h / 2 + 11, b.w, 4);
+          } else if (b.kind === 'family') {
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, 7);
+            ctx.fillStyle = '#0284c7'; ctx.fillRect(-b.w / 2, -b.h / 2 + 7, b.w, 7);
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawRoadInfrastructure() {
+    for (const eg of etagGantries) {
+      const p = sampleSpineAtS(eg.s);
+      if (Math.hypot(p.x - cam.x, p.y - cam.y) > 950) continue;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.ty, p.tx));
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-10, -p.hw - 16, 20, (p.hw + 16) * 2);
+      ctx.fillStyle = '#0284c7'; roundRect(ctx, -18, -56, 36, 112, 6); ctx.fill();
+      ctx.save(); ctx.rotate(Math.PI / 2); ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('eTag', 0, 5); ctx.restore(); ctx.restore();
+    }
+
+    for (const sc of speedCameras) {
+      const p = sampleSpineAtS(sc.s);
+      if (Math.hypot(p.x - cam.x, p.y - cam.y) > 950) continue;
+      ctx.save(); ctx.translate(p.x + p.nx * (p.hw + 22), p.y + p.ny * (p.hw + 22)); ctx.rotate(-cam.angle);
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+      roundRect(ctx, -16, -16, 32, 32, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#111827'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('📷', 0, 6);
+      ctx.restore();
+    }
+
+    for (const tl of trafficLights) {
+      const p = sampleSpineAtS(tl.s);
+      if (Math.hypot(p.x - cam.x, p.y - cam.y) > 950) continue;
+      const st = getTrafficLightState(tl, tripTimer);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.ty, p.tx));
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-4, -p.hw + 6, 8, (p.hw - 6) * 2);
+      ctx.fillStyle = '#1e293b'; roundRect(ctx, -12, -26, 24, 52, 6); ctx.fill();
+      [{ y: -15, on: st === 'red', c: '#ef4444' }, { y: 0, on: st === 'yellow', c: '#facc15' }, { y: 15, on: st === 'green', c: '#22c55e' }].forEach(l => {
+        ctx.fillStyle = l.on ? l.c : 'rgba(255,255,255,0.12)';
+        ctx.beginPath(); ctx.arc(0, l.y, 5.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    for (const rs of roadSigns) {
+      const p = sampleSpineAtS(rs.s);
+      if (Math.hypot(p.x - cam.x, p.y - cam.y) > 950) continue;
+      if (rs.type === 'gantry' || rs.type === 'tunnel_portal') {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.ty, p.tx));
+        ctx.fillStyle = rs.type === 'tunnel_portal' ? '#475569' : '#94a3b8';
+        ctx.fillRect(-7, -p.hw - 14, 14, (p.hw + 14) * 2);
+        ctx.restore();
+      }
+      const off = rs.side ? rs.side * (p.hw + 68) : 0;
+      ctx.save();
+      ctx.translate(p.x + p.nx * off, p.y + p.ny * off);
+      ctx.rotate(-cam.angle);
+      const bg = rs.type === 'tunnel_portal' ? '#1e293b' : (rs.color || '#0a7a42');
+      ctx.font = 'bold 13px sans-serif';
+      const tw = Math.max(ctx.measureText(rs.title).width, ctx.measureText(rs.sub || '').width) + 28;
+      ctx.fillStyle = bg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      roundRect(ctx, -tw / 2, -24, tw, 42, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(rs.title, 0, -6);
+      if (rs.sub) { ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.font = '11px sans-serif'; ctx.fillText(rs.sub, 0, 11); }
+      ctx.restore();
+    }
+  }
+
+  function drawPickups() {
+    for (const p of pickups) {
+      if (!p.active || Math.hypot(p.x - cam.x, p.y - cam.y) > 900) continue;
+      const bob = Math.sin(p.phase) * 4;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-cam.angle);
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      aura.addColorStop(0, 'rgba(251, 191, 36, 0.5)'); aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.kind === 'boba' ? '🧋' : '☕', 0, 7 + bob);
+      ctx.restore();
+    }
+  }
+
+  function drawVehicle(c, x, y, angle, kind, color, steer = 0, sway = 0, headlights = false, scale = 1) {
+    c.save(); c.translate(x, y); c.scale(scale, scale); c.rotate(angle);
+    if (headlights) {
+      const beam = c.createLinearGradient(24, 0, 210, 0);
+      beam.addColorStop(0, 'rgba(255, 248, 200, 0.52)'); beam.addColorStop(1, 'rgba(255, 248, 200, 0)');
+      c.fillStyle = beam;
+      c.beginPath(); c.moveTo(22, -11); c.lineTo(210, -56); c.lineTo(210, 56); c.lineTo(22, 11); c.closePath(); c.fill();
+    }
+    c.fillStyle = 'rgba(0,0,0,0.36)';
+    if (kind === 'peach') { c.beginPath(); c.ellipse(-1, 3, 30, 19, 0, 0, Math.PI * 2); c.fill(); }
+    else if (kind === 'scooter') { roundRect(c, -14, -6, 28, 14, 5); c.fill(); }
+    else {
+      const bw = kind === 'bus' ? 86 : (kind === 'truck' ? 64 : 58);
+      const bh = kind === 'bus' ? 32 : (kind === 'truck' ? 28 : 27);
+      roundRect(c, -bw / 2 + 3, -bh / 2 + 4, bw, bh, 7); c.fill();
+    }
+
+    if (kind === 'peach') {
+      c.scale(0.72, 0.72);
+      c.fillStyle = '#18181b';
+      roundRect(c, -28, -26, 20, 12, 4); c.fill(); roundRect(c, -28, 14, 20, 12, 4); c.fill();
+      c.save(); c.translate(18, -18); c.rotate(steer); roundRect(c, -8, -5, 16, 10, 3); c.fill(); c.restore();
+      c.save(); c.translate(18, 18); c.rotate(steer); roundRect(c, -8, -5, 16, 10, 3); c.fill(); c.restore();
+      c.fillStyle = '#f5be17'; roundRect(c, -9, -21, 18, 42, 4); c.fill();
+      c.fillStyle = '#ff92cb'; roundRect(c, -7, -19, 14, 38, 3); c.fill();
+      c.fillStyle = '#27272a'; c.fillRect(-33, -12, 13, 6); c.fillRect(-33, 6, 13, 6);
+      c.fillStyle = '#f5c518'; c.fillRect(-35, -12, 4, 6); c.fillRect(-35, 6, 4, 6);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(23, 0, 14, 17, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2c2654'; roundRect(c, -18, -12, 38, 24, 6); c.fill();
+      c.fillStyle = '#ff85c4'; roundRect(c, 10, -9, 24, 18, 6); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(23, 0, 6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f5be14'; c.beginPath(); c.arc(23, 0, 3, 0, Math.PI * 2); c.fill();
+      c.save(); c.translate(-11, 0); c.rotate(sway);
+      c.fillStyle = '#f9cf28'; c.beginPath(); c.ellipse(-8, 0, 9, 4.5, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      c.fillStyle = '#ff98cf'; c.beginPath(); c.arc(-4, 0, 8, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f9cf28'; c.beginPath(); c.arc(-5, 0, 8.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f5be14'; c.beginPath(); c.arc(-5, 0, 3.8, 0, Math.PI * 2); c.fill();
+    } else if (kind === 'scooter') {
+      c.fillStyle = color; roundRect(c, -14, -5.5, 28, 11, 5); c.fill();
+      c.fillStyle = '#1e293b'; c.beginPath(); c.arc(-2, 0, 5.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fef08a'; c.fillRect(12, -2.5, 3, 5);
+    } else if (kind === 'bus') {
+      c.fillStyle = '#f8fafc'; roundRect(c, -43, -16, 86, 32, 6); c.fill();
+      c.fillStyle = '#16a34a'; c.fillRect(-43, -16, 86, 6); c.fillRect(-43, 10, 86, 6);
+      c.fillStyle = '#1e293b'; c.fillRect(30, -13, 10, 26);
+      c.fillStyle = '#94a3b8'; c.fillRect(-20, -9, 32, 18);
+    } else if (kind === 'truck') {
+      c.fillStyle = '#1d4ed8'; roundRect(c, 8, -13, 22, 26, 5); c.fill();
+      c.fillStyle = '#93c5fd'; c.fillRect(21, -10, 7, 20);
+      c.fillStyle = '#2563eb'; roundRect(c, -31, -14, 38, 28, 3); c.fill();
+      c.fillStyle = '#cbd5e1'; c.fillRect(-28, -11, 32, 22);
+    } else {
+      const bodyCol = kind === 'taxi' ? '#facc15' : (kind === 'suv' ? '#f8fafc' : color);
+      c.fillStyle = bodyCol; roundRect(c, -29, -13.5, 58, 27, 8); c.fill();
+      c.strokeStyle = 'rgba(15,23,42,0.28)'; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = '#1e293b'; roundRect(c, 6, -10.5, 13, 21, 3); c.fill(); roundRect(c, -22, -10, 9, 20, 2.5); c.fill();
+      c.fillStyle = kind === 'taxi' ? '#fde047' : bodyCol; roundRect(c, -12, -10.5, 18, 21, 3); c.fill();
+      if (kind === 'taxi') {
+        c.fillStyle = '#ffffff'; roundRect(c, -4, -6, 6, 12, 2); c.fill();
+        c.fillStyle = '#dc2626'; c.fillRect(-2, -4, 2, 8);
+      }
+      c.fillStyle = '#fef08a'; c.fillRect(26, -10.5, 3, 5); c.fillRect(26, 5.5, 3, 5);
+      c.fillStyle = '#ef4444'; c.fillRect(-29, -10.5, 2.5, 5); c.fillRect(-29, 5.5, 2.5, 5);
+    }
+    c.restore();
+  }
+
+  // Google-Maps-Style Real Geography Mini-Map (with Xindian, Jingmei & Keelung Rivers!)
+  function drawMiniMap() {
+    const mw = miniCanvas.width, mh = miniCanvas.height;
+    miniCtx.clearRect(0, 0, mw, mh);
+    miniCtx.fillStyle = '#132421';
+    miniCtx.fillRect(0, 0, mw, mh);
+
+    // Real WGS84 bbox covering Xindian -> Muzha -> Nangang -> Xizhi
+    const minLat = 24.946, maxLat = 25.086;
+    const minLng = 121.528, maxLng = 121.682;
+    const toX = (lng) => 8 + ((lng - minLng) / (maxLng - minLng)) * (mw - 16);
+    const toY = (lat) => mh - 8 - ((lat - minLat) / (maxLat - minLat)) * (mh - 16);
+    const wToMX = (wx) => toX(ORIGIN_LNG + wx / (METERS_PER_LNG * WORLD_SCALE));
+    const wToMY = (wy) => toY(ORIGIN_LAT - wy / (METERS_PER_LAT * WORLD_SCALE));
+
+    // Rivers (新店溪, 景美溪, 基隆河)
+    miniCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    miniCtx.lineWidth = 3;
+    miniCtx.lineCap = 'round';
+    for (const riv of MAP_RIVERS) {
+      miniCtx.beginPath();
+      riv.forEach(([lat, lng], idx) => idx === 0 ? miniCtx.moveTo(toX(lng), toY(lat)) : miniCtx.lineTo(toX(lng), toY(lat)));
+      miniCtx.stroke();
+    }
+
+    // Other Freeways (國1 & 國5)
+    miniCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    miniCtx.lineWidth = 2;
+    for (const hw of MAP_OTHER_HIGHWAYS) {
+      miniCtx.beginPath();
+      hw.forEach(([lat, lng], idx) => idx === 0 ? miniCtx.moveTo(toX(lng), toY(lat)) : miniCtx.lineTo(toX(lng), toY(lat)));
+      miniCtx.stroke();
+    }
+
+    // Full Google Maps Route Line (Indigo-Blue!)
+    miniCtx.strokeStyle = '#60a5fa';
+    miniCtx.lineWidth = 4;
+    miniCtx.beginPath();
+    for (let i = 0; i < spine.length; i += 5) {
+      const mx = wToMX(spine[i].x), my = wToMY(spine[i].y);
+      if (i === 0) miniCtx.moveTo(mx, my); else miniCtx.lineTo(mx, my);
+    }
+    miniCtx.stroke();
+
+    // Driven progress in glowing emerald
+    miniCtx.strokeStyle = '#34d399';
+    miniCtx.lineWidth = 4;
+    miniCtx.beginPath();
+    for (let i = 0; i <= car.segIdx; i += 4) {
+      const mx = wToMX(spine[i].x), my = wToMY(spine[i].y);
+      if (i === 0) miniCtx.moveTo(mx, my); else miniCtx.lineTo(mx, my);
+    }
+    miniCtx.stroke();
+
+    // District labels matching Google Maps!
+    miniCtx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+    miniCtx.font = 'bold 9px sans-serif';
+    miniCtx.fillText('汐止', toX(121.665) - 24, toY(25.075) - 3);
+    miniCtx.fillText('南港', toX(121.621) - 24, toY(25.038));
+    miniCtx.fillText('木柵', toX(121.594) - 26, toY(25.002));
+    miniCtx.fillText('新店', toX(121.549) + 6, toY(24.955) + 3);
+
+    // Start & End Pins
+    miniCtx.fillStyle = '#ffffff'; miniCtx.beginPath(); miniCtx.arc(toX(ORIGIN_LNG), toY(ORIGIN_LAT), 4, 0, Math.PI * 2); miniCtx.fill();
+    miniCtx.fillStyle = '#ef4444'; miniCtx.beginPath(); miniCtx.arc(toX(121.66286), toY(25.07330), 4.5, 0, Math.PI * 2); miniCtx.fill();
+
+    // Player live marker
+    miniCtx.fillStyle = '#fbbf24';
+    miniCtx.beginPath(); miniCtx.arc(wToMX(car.x), wToMY(car.y), 4.5, 0, Math.PI * 2); miniCtx.fill();
+    miniCtx.strokeStyle = '#ffffff'; miniCtx.lineWidth = 1.5; miniCtx.stroke();
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = canvas.width / dpr, vh = canvas.height / dpr;
+
+    ctx.save(); ctx.scale(dpr, dpr);
+    const inTunnel = car.zone === 'tunnel_mz' || car.zone === 'tunnel_fd';
+    ctx.fillStyle = inTunnel ? '#0c1117' : (car.zone === 'freeway' || car.zone === 'xinpo' ? '#1c3a28' : '#26362e');
+    ctx.fillRect(0, 0, vw, vh);
+
+    ctx.save();
+    const sx = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
+    const sy = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
+    const viewScale = Math.max(0.75, Math.min(1.15, Math.min(vw / 560, vh / 640))) * cam.zoom;
+
+    ctx.translate(vw / 2 + sx, vh * 0.58 + sy);
+    ctx.scale(viewScale, viewScale);
+    ctx.rotate(cam.angle);
+    ctx.translate(-cam.x, -cam.y);
+
+    const winStart = Math.max(0, car.segIdx - 38);
+    const winEnd = Math.min(spine.length - 2, car.segIdx + 46);
+    drawRoadSurface(winStart, winEnd);
+    drawDecorBuildings();
+    drawPickups();
+
+    for (const ai of aiCars) {
+      if (Math.hypot(ai.x - cam.x, ai.y - cam.y) > 950) continue;
+      drawVehicle(ctx, ai.x, ai.y, ai.angle, ai.kind, ai.color, 0, 0, inTunnel, 1.0);
+    }
+    drawVehicle(ctx, car.x, car.y, car.angle, selectedVehicle, '#ffffff', car.visualSteer, car.ponytailSway, inTunnel, 1.05);
+    drawRoadInfrastructure();
+
+    for (const p of particles) {
+      ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (inTunnel) {
+      const vig = ctx.createRadialGradient(vw / 2, vh * 0.58, 120, vw / 2, vh * 0.58, Math.max(vw, vh) * 0.72);
+      vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(5, 8, 14, 0.58)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, vw, vh);
+    }
+    ctx.restore();
+    drawMiniMap();
+  }
+
+  // =========================================================================
+  // 6. HUD & CONTROLS
+  // =========================================================================
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function updateHUD() {
+    const prog = clamp(car.s / totalArcLen, 0, 1);
+    document.getElementById('hud-km').textContent = `${(prog * TOTAL_REAL_KM).toFixed(1)} / ${TOTAL_REAL_KM.toFixed(1)} km`;
+    document.getElementById('hud-progress-fill').style.width = `${(prog * 100).toFixed(1)}%`;
+    document.getElementById('hud-timer').textContent = formatTime(tripTimer);
+    document.getElementById('hud-score').textContent = `⭐ ${score}`;
+    document.getElementById('hud-etag').textContent = `eTag $${etagFee}`;
+    document.getElementById('hud-speed').textContent = getDisplayKmh();
+    document.getElementById('hud-limit-ring').textContent = car.limit;
+    document.getElementById('hud-zone-badge').textContent = car.road || '行駛中';
+    document.getElementById('hud-boost-bar').style.width = `${Math.round(car.boostFuel)}%`;
+
+    let curM = milestones[0], nextM = milestones[1] || milestones[0];
+    for (let i = milestones.length - 1; i >= 0; i--) {
+      if (car.s >= milestones[i].s) {
+        curM = milestones[i];
+        nextM = milestones[Math.min(milestones.length - 1, i + 1)];
+        break;
+      }
+    }
+    const remKm = Math.max(0, ((nextM.s - car.s) / totalArcLen) * TOTAL_REAL_KM);
+    document.getElementById('gps-icon').textContent = curM.icon;
+    document.getElementById('gps-road-tag').textContent = curM.road;
+    document.getElementById('gps-instruction').textContent = curM.text;
+    document.getElementById('gps-dist-next').textContent =
+      curM === nextM ? '已抵達目的地！' : `距「${nextM.road}」${remKm < 1 ? Math.round(remKm * 1000) + 'm' : remKm.toFixed(1) + 'km'}`;
+  }
+
+  window.pickVehicle = (v) => {
+    selectedVehicle = v;
+    document.querySelectorAll('.car-card').forEach(el => el.classList.toggle('selected', el.dataset.car === v));
+  };
+  window.startTrip = () => {
+    AudioEngine.init(); resetTripState(); gameState = 'playing';
+    document.getElementById('start-modal').classList.add('hidden');
+    document.getElementById('finish-modal').classList.add('hidden');
+    document.getElementById('finish-modal').classList.remove('flex');
+    showToast('🏠 從新店長春路15巷4號（大地世紀）出發！', 'text-emerald-200');
+  };
+  window.restartTrip = () => window.startTrip();
+  window.openStartModal = () => {
+    gameState = 'menu';
+    document.getElementById('finish-modal').classList.add('hidden');
+    document.getElementById('finish-modal').classList.remove('flex');
+    document.getElementById('start-modal').classList.remove('hidden');
+  };
+  window.toggleCameraOrientation = () => {
+    camOrientMode = camOrientMode === 'heading' ? 'north' : 'heading';
+    document.getElementById('btn-cam').innerHTML = camOrientMode === 'heading'
+      ? '🧭<span class="hidden sm:inline"> 車頭</span>'
+      : '🗺️<span class="hidden sm:inline"> 朝北</span>';
+    showToast(camOrientMode === 'heading' ? '🧭 導航車頭朝上視角' : '🗺️ Google 地圖朝北視角', 'text-emerald-200');
+  };
+  window.toggleSound = () => {
+    soundEnabled = !soundEnabled; if (soundEnabled) AudioEngine.init();
+    document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+  };
+
+  let positionJoyHome = () => {};
+  window.cycleTouchControlMode = () => {
+    const order = ['joystick', 'buttons', 'off'];
+    touchControlMode = order[(order.indexOf(touchControlMode) + 1) % order.length];
+    joy.active = false; joy.mag = 0;
+    keys.up = keys.down = keys.left = keys.right = keys.boost = keys.horn = false;
+    syncTouchUI();
+    showToast({ joystick: '🕹️ MMO 360° 虛擬搖桿', buttons: '🎛️ 經典左右＋油門按鍵', off: '⌨️ 鍵盤模式' }[touchControlMode], 'text-emerald-200');
+  };
+  function syncTouchUI() {
+    const isJoy = touchControlMode === 'joystick', isBtn = touchControlMode === 'buttons';
+    document.getElementById('mmo-controls').classList.toggle('hidden', !isJoy);
+    document.getElementById('touch-controls').classList.toggle('hidden', !isBtn);
+    const btn = document.getElementById('btn-touch-toggle');
+    btn.classList.toggle('active', isJoy || isBtn);
+    btn.textContent = isJoy ? '🕹️ 搖桿' : (isBtn ? '🎛️ 按鍵' : '🕹️');
+    document.getElementById('hud-bottom-left').style.bottom = isJoy ? '176px' : (isBtn ? '112px' : '12px');
+    document.getElementById('minimap-wrap').style.bottom = isJoy ? '156px' : (isBtn ? '136px' : '12px');
+    if (isJoy) positionJoyHome();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+    if (gameState === 'playing') AudioEngine.init();
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = true;
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = true;
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+    if (e.code === 'Space') keys.boost = true;
+    if (e.code === 'KeyH') keys.horn = true;
+    if (e.code === 'KeyC') window.toggleCameraOrientation();
+    if (e.code === 'KeyR' && gameState === 'playing') window.restartTrip();
+    if (e.code === 'KeyM') window.toggleSound();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = false;
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+    if (e.code === 'Space') keys.boost = false;
+    if (e.code === 'KeyH') keys.horn = false;
+  });
+
+  (function bindMMOJoystick() {
+    const zone = document.getElementById('mmo-joy-zone'), base = document.getElementById('mmo-joy-base'), knob = document.getElementById('mmo-joy-knob');
+    if (!zone || !base || !knob) return;
+    const maxR = 46; let pid = null, ox = 96, oy = 200;
+    positionJoyHome = () => {
+      const r = zone.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return;
+      ox = Math.min(96, r.width * 0.44); oy = r.height - 92;
+      base.style.left = `${ox}px`; base.style.top = `${oy}px`; base.style.opacity = '0.84';
+      knob.style.transform = 'translate(-50%, -50%)';
+    };
+    const updateStick = (cx, cy) => {
+      const r = zone.getBoundingClientRect(), dx = (cx - r.left) - ox, dy = (cy - r.top) - oy;
+      const cl = Math.min(Math.hypot(dx, dy), maxR), a = Math.atan2(dy, dx);
+      knob.style.transform = `translate(calc(-50% + ${(Math.cos(a) * cl).toFixed(1)}px), calc(-50% + ${(Math.sin(a) * cl).toFixed(1)}px))`;
+      joy.active = true; joy.angle = a; joy.mag = cl / maxR;
+    };
+    const release = () => { pid = null; joy.active = false; joy.mag = 0; base.classList.remove('active'); positionJoyHome(); };
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); AudioEngine.init(); if (pid !== null) return; pid = e.pointerId;
+      try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+      const r = zone.getBoundingClientRect();
+      ox = clamp(e.clientX - r.left, 72, Math.max(72, r.width - 72));
+      oy = clamp(e.clientY - r.top, 72, Math.max(72, r.height - 72));
+      base.style.left = `${ox}px`; base.style.top = `${oy}px`; base.style.opacity = '1'; base.classList.add('active');
+      updateStick(e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); updateStick(e.clientX, e.clientY); } });
+    zone.addEventListener('pointerup', (e) => { if (e.pointerId === pid) release(); });
+    zone.addEventListener('pointercancel', (e) => { if (e.pointerId === pid) release(); });
+  })();
+
+  (function bindSteerPad() {
+    const pad = document.getElementById('steer-pad'), lEl = document.getElementById('rc-left'), rEl = document.getElementById('rc-right');
+    if (!pad) return; let pid = null;
+    const upd = (cx) => { const r = pad.getBoundingClientRect(), left = (cx - r.left) < r.width * 0.5; keys.left = left; keys.right = !left; lEl.classList.toggle('pressed', left); rEl.classList.toggle('pressed', !left); };
+    const clr = () => { pid = null; keys.left = keys.right = false; lEl.classList.remove('pressed'); rEl.classList.remove('pressed'); };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); AudioEngine.init(); pid = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) {} upd(e.clientX); });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); upd(e.clientX); } });
+    pad.addEventListener('pointerup', (e) => { if (e.pointerId === pid) clr(); });
+    pad.addEventListener('pointercancel', (e) => { if (e.pointerId === pid) clr(); });
+  })();
+
+  function bindBtn(id, k) {
+    const el = document.getElementById(id); if (!el) return;
+    const ids = new Set();
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); AudioEngine.init(); ids.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch (_) {} keys[k] = true; el.classList.add('pressed'); });
+    const up = (e) => { e.preventDefault(); ids.delete(e.pointerId); if (ids.size === 0) { keys[k] = false; el.classList.remove('pressed'); } };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  bindBtn('mmo-boost', 'boost'); bindBtn('mmo-brake', 'down'); bindBtn('mmo-horn', 'horn');
+  bindBtn('rc-up', 'up'); bindBtn('rc-down', 'down'); bindBtn('rc-boost', 'boost'); bindBtn('rc-horn', 'horn');
+
+  if (window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window) || window.innerWidth < 768) touchControlMode = 'joystick';
+  syncTouchUI();
+  document.addEventListener('touchmove', (e) => { if (gameState === 'playing') e.preventDefault(); }, { passive: false });
+
+  function drawStartPreviews() {
+    [['prev-suv', 'suv'], ['prev-taxi', 'taxi'], ['prev-peach', 'peach']].forEach(([id, kind]) => {
+      const pc = document.getElementById(id); if (!pc) return;
+      const pctx = pc.getContext('2d'); pctx.clearRect(0, 0, pc.width, pc.height);
+      drawVehicle(pctx, 32, 22, 0, kind, '#ffffff', 0, 0, false, 0.85);
+    });
+  }
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    if (!joy.active) positionJoyHome();
+  }
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+  buildRoadSpline();
+  resetTripState();
+  drawStartPreviews();
+  resizeCanvas();
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.04, (now - lastT) / 1000);
+    lastT = now;
+    updatePhysics(dt);
+    render();
+    updateHUD();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
