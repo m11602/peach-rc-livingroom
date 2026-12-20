@@ -265,6 +265,7 @@
       <!-- Right: Utility Action Bar (Theme Day/Dusk/Night, Voice, Controls, Reset) -->
       <div class="pointer-events-auto flex flex-col items-end gap-1.5">
         <div class="glass-panel rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 text-xs">
+          <button id="btn-cam" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" title="切換視角：越肩／追尾／高空 (C)" onclick="cycleCameraMode()">👁️<span class="hidden sm:inline"> 越肩</span></button>
           <button id="btn-theme" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換晝夜主題 (T)" onclick="cycleTheme()">🌙<span class="hidden sm:inline"> 夜間</span></button>
           <button id="btn-touch-toggle" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換操作模式" onclick="cycleTouchControlMode()">🕹️ 搖桿</button>
           <button id="btn-voice" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" title="開關語音導航 (V)" onclick="toggleVoice()">🗣️</button>
@@ -424,8 +425,8 @@
         </div>
 
         <div class="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2 text-xs text-slate-200/90 space-y-1">
-          <div>🕹️ <b>手機 MMO 虛擬搖桿</b>：往前推加速、左右推切車道、往後拉煞車！（右上可切換按鍵模式與語音播報 🗣️）</div>
-          <div>✨ 地面發光藍色光帶為 <b>3D 車道級引導線</b>，跟隨彎道超有高德導航臨場感！</div>
+          <div>👁️ <b>第一人稱越肩視角</b>（已調降車速更好開！右上可一鍵切換越肩／緊貼追尾／高空視角）</div>
+          <div>🕹️ <b>手機 MMO 虛擬搖桿</b>：往前推加速、左右推切車道、往後拉煞車，跟著地面發光藍線超有高德導航臨場感！</div>
         </div>
 
         <button onclick="startTrip()" class="w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #0ea5e9, #2563eb 55%, #10b981);">
@@ -910,8 +911,8 @@
       else if (r < 0.80) kind = 'bus';
 
       const baseSpd = isFwy
-        ? (kind === 'bus' || kind === 'truck' ? 290 : 350 + rand() * 80)
-        : (kind === 'scooter' ? 200 + rand() * 45 : 168 + rand() * 48);
+        ? (kind === 'bus' || kind === 'truck' ? 168 : 205 + rand() * 50)
+        : (kind === 'scooter' ? 115 + rand() * 26 : 98 + rand() * 28);
 
       const cols = ['#e2e8f0', '#94a3b8', '#475569', '#dc2626', '#2563eb', '#f8fafc'];
       aiCars.push({
@@ -925,22 +926,23 @@
   }
 
   // =========================================================================
-  // 4. PLAYER VEHICLE & PHYSICS
+  // 4. PLAYER VEHICLE & PHYSICS (Relaxed & Controllable Pace)
   // =========================================================================
   const VEHICLES = {
-    suv:   { name: '白色休旅車', maxCity: 425, maxFreeway: 615, accel: 690, turn: 2.9, boostMul: 1.28 },
-    taxi:  { name: '台灣小黃',   maxCity: 460, maxFreeway: 650, accel: 770, turn: 3.2, boostMul: 1.32 },
-    peach: { name: '碧姬遙控車', maxCity: 495, maxFreeway: 700, accel: 870, turn: 3.6, boostMul: 1.38 }
+    suv:   { name: '白色休旅車', maxCity: 210, maxFreeway: 345, accel: 330, turn: 2.25, boostMul: 1.24 },
+    taxi:  { name: '台灣小黃',   maxCity: 230, maxFreeway: 370, accel: 380, turn: 2.45, boostMul: 1.28 },
+    peach: { name: '碧姬遙控車', maxCity: 255, maxFreeway: 400, accel: 430, turn: 2.75, boostMul: 1.32 }
   };
 
   let selectedVehicle = 'suv';
+  let cameraMode = 'shoulder'; // 'shoulder' (第一人稱越肩) | 'chase' (低位緊貼追尾) | 'amap' (高德高空俯視)
   let gameState = 'menu';
   let touchControlMode = 'off';
   let tripTimer = 0, score = 0, etagFee = 0, cameraTickets = 0, lastMilestoneIdx = -1;
   let bestTime = 0;
   try { bestTime = parseFloat(localStorage.getItem('xd_xz_amap3d_best') || '0') || 0; } catch (_) {}
 
-  const cam = { x: 0, y: 0, z: 96, yaw: 0, pitch: 0.31, shake: 0 };
+  const cam = { x: 0, y: 0, z: 30, yaw: 0, pitch: 0.085, shake: 0 };
   const car = {
     x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0, steerVisual: 0,
     ponytailSway: 0, ponytailVel: 0, boostFuel: 100, boostActive: false, braking: false,
@@ -976,8 +978,12 @@
     car.segIdx = 1; car.s = start.s; car.zone = start.zone; car.limit = start.limit; car.road = start.road;
     car.bumpCD = 0; car.hornTimer = 0; car.proximityWarn = 0;
     cam.yaw = car.angle;
-    cam.x = car.x - Math.cos(cam.yaw) * 145;
-    cam.y = car.y - Math.sin(cam.yaw) * 145;
+    const initBack = cameraMode === 'shoulder' ? 22 : (cameraMode === 'chase' ? 76 : 145);
+    const initRight = cameraMode === 'shoulder' ? 6 : (cameraMode === 'chase' ? 7 : 0);
+    cam.x = car.x - Math.cos(cam.yaw) * initBack - Math.sin(cam.yaw) * initRight;
+    cam.y = car.y - Math.sin(cam.yaw) * initBack + Math.cos(cam.yaw) * initRight;
+    cam.z = cameraMode === 'shoulder' ? 30 : (cameraMode === 'chase' ? 44 : 94);
+    cam.pitch = cameraMode === 'shoulder' ? 0.085 : (cameraMode === 'chase' ? 0.145 : 0.31);
     cam.shake = 0;
     tripTimer = 0; score = 0; etagFee = 0; cameraTickets = 0; lastMilestoneIdx = -1; particles = [];
     buildWorldContent();
@@ -988,7 +994,7 @@
     return cyc < 5.5 ? 'green' : (cyc < 7.0 ? 'yellow' : 'red');
   }
 
-  function getDisplayKmh() { return Math.round((car.speed / 600) * 112); }
+  function getDisplayKmh() { return Math.round((car.speed / 345) * 102); }
 
   function updatePhysics(dt) {
     if (car.bumpCD > 0) car.bumpCD -= dt;
@@ -1046,17 +1052,17 @@
     const lat = -car.vx * sinA + car.vy * cosA;
 
     let newFwd = fwd;
-    if (throttle > 0) newFwd += throttle * spec.accel * (car.boostActive ? 1.35 : 1) * dt;
-    else if (throttle < 0) newFwd += throttle * (fwd > 40 ? 980 : 380) * dt;
-    else { newFwd *= Math.pow(0.28, dt); if (Math.abs(newFwd) < 4) newFwd = 0; }
+    if (throttle > 0) newFwd += throttle * spec.accel * (car.boostActive ? 1.32 : 1) * dt;
+    else if (throttle < 0) newFwd += throttle * (fwd > 28 ? 580 : 230) * dt;
+    else { newFwd *= Math.pow(0.36, dt); if (Math.abs(newFwd) < 3) newFwd = 0; }
 
-    newFwd = clamp(newFwd, -150, maxBase * (car.boostActive ? spec.boostMul : 1));
-    car.steerVisual += (steerInput - car.steerVisual) * Math.min(1, dt * 12);
+    newFwd = clamp(newFwd, -95, maxBase * (car.boostActive ? spec.boostMul : 1));
+    car.steerVisual += (steerInput - car.steerVisual) * Math.min(1, dt * 11);
 
-    const spdFactor = clamp(Math.abs(newFwd) / 110, 0.3, 1.0);
-    if (Math.abs(newFwd) > 6 || Math.abs(throttle) > 0.05) {
+    const spdFactor = clamp(Math.abs(newFwd) / 75, 0.3, 1.0);
+    if (Math.abs(newFwd) > 5 || Math.abs(throttle) > 0.05) {
       // Player steering + subtle Amap lane-keeping road-curve assist when cruising straight!
-      const autoCurveAssist = Math.abs(steerInput) < 0.08 ? clamp(alignDiff * 2.1, -1.6, 1.6) : alignDiff * 0.45;
+      const autoCurveAssist = Math.abs(steerInput) < 0.08 ? clamp(alignDiff * 2.2, -1.5, 1.5) : alignDiff * 0.42;
       car.angle += (steerInput * spec.turn * spdFactor * (newFwd >= -5 ? 1 : -1) + autoCurveAssist * spdFactor) * dt;
     }
 
@@ -1092,7 +1098,7 @@
       if (vn * sign > 0) {
         car.vx = (car.vx - sp.nx * vn * 1.1) * 0.94;
         car.vy = (car.vy - sp.ny * vn * 1.1) * 0.94;
-        if (car.bumpCD <= 0 && Math.abs(vn) > 75) { AudioEngine.playBump(); car.bumpCD = 0.22; }
+        if (car.bumpCD <= 0 && Math.abs(vn) > 55) { AudioEngine.playBump(); car.bumpCD = 0.22; }
       }
     }
     if (bestIdx <= 0) {
@@ -1125,12 +1131,12 @@
       if (d < minD && d > 0.01) {
         const nx = (car.x - ai.x) / d, ny = (car.y - ai.y) / d;
         car.x += nx * (minD - d); car.y += ny * (minD - d);
-        car.vx = car.vx * 0.55 + nx * 120; car.vy = car.vy * 0.55 + ny * 120;
+        car.vx = car.vx * 0.55 + nx * 90; car.vy = car.vy * 0.55 + ny * 90;
         if (car.bumpCD <= 0) {
-          AudioEngine.playBump(); cam.shake = 8; car.bumpCD = 0.35;
+          AudioEngine.playBump(); cam.shake = 6; car.bumpCD = 0.35;
           showToast('⚠️ 注意前車距離！', 'text-rose-300');
         }
-      } else if (!ai.nearMissed && d < minD + 32 && car.speed > 270 && Math.abs(car.s - ai.s) < 36) {
+      } else if (!ai.nearMissed && d < minD + 32 && car.speed > 160 && Math.abs(car.s - ai.s) < 36) {
         ai.nearMissed = true; score += 150; car.boostFuel = Math.min(100, car.boostFuel + 14);
         AudioEngine.playChime(780); showToast('✨ 俐落變道超車 +150', 'text-sky-200');
       }
@@ -1193,20 +1199,43 @@
       if (car.s >= totalArcLen * 0.986) finishTrip();
     }
 
-    // Smooth 3D Chase Camera behind car (Amap 3D lane-level perspective!)
+    // 3D Camera Tracking: First-Person Over-the-Shoulder (default) / Low Chase / Amap Overview
     cam.shake = Math.max(0, cam.shake - dt * 20);
-    const targetYaw = Math.atan2(Math.sin(car.angle) * 0.65 + sp.ty * 0.35, Math.cos(car.angle) * 0.65 + sp.tx * 0.35);
+    const spdNorm = clamp(car.speed / 380, 0, 1.2);
+    const yawMix = cameraMode === 'shoulder' ? 0.86 : (cameraMode === 'chase' ? 0.76 : 0.65);
+    const targetYaw = Math.atan2(
+      Math.sin(car.angle) * yawMix + sp.ty * (1 - yawMix),
+      Math.cos(car.angle) * yawMix + sp.tx * (1 - yawMix)
+    );
     const yDiff = Math.atan2(Math.sin(targetYaw - cam.yaw), Math.cos(targetYaw - cam.yaw));
-    cam.yaw += yDiff * Math.min(1, dt * 5.2);
+    cam.yaw += yDiff * Math.min(1, dt * (cameraMode === 'shoulder' ? 8.5 : 5.6));
 
-    const camBack = 148 + (car.speed / 650) * 32;
-    const txCam = car.x - Math.cos(cam.yaw) * camBack;
-    const tyCam = car.y - Math.sin(cam.yaw) * camBack;
-    cam.x += (txCam - cam.x) * Math.min(1, dt * 9);
-    cam.y += (tyCam - cam.y) * Math.min(1, dt * 9);
-    cam.z = 94 + (car.speed / 650) * 14;
+    let camBack = 22 + spdNorm * 4;
+    let camRight = 5.5; // Over driver's right shoulder (Taiwan LHD!)
+    let targetZ = 29.5 + spdNorm * 2.5;
+    let targetPitch = 0.085;
+    if (cameraMode === 'chase') {
+      camBack = 74 + spdNorm * 14;
+      camRight = 7;
+      targetZ = 44 + spdNorm * 5;
+      targetPitch = 0.145;
+    } else if (cameraMode === 'amap') {
+      camBack = 148 + spdNorm * 24;
+      camRight = 0;
+      targetZ = 94 + spdNorm * 10;
+      targetPitch = 0.31;
+    }
 
-    AudioEngine.updateEngine(car.speed / 620, car.boostActive);
+    const rnx = -Math.sin(cam.yaw), rny = Math.cos(cam.yaw);
+    const txCam = car.x - Math.cos(cam.yaw) * camBack + rnx * camRight;
+    const tyCam = car.y - Math.sin(cam.yaw) * camBack + rny * camRight;
+    const followRate = cameraMode === 'shoulder' ? 16 : 9;
+    cam.x += (txCam - cam.x) * Math.min(1, dt * followRate);
+    cam.y += (tyCam - cam.y) * Math.min(1, dt * followRate);
+    cam.z += (targetZ - cam.z) * Math.min(1, dt * 8);
+    cam.pitch += (targetPitch - cam.pitch) * Math.min(1, dt * 8);
+
+    AudioEngine.updateEngine(car.speed / 380, car.boostActive);
   }
 
   function finishTrip() {
@@ -1214,7 +1243,7 @@
     AudioEngine.playFanfare();
     speakNav('已抵達目的地，新北市汐止區建成路七十八號，本次導航結束');
 
-    const timeBonus = Math.max(200, Math.round((115 - tripTimer) * 18));
+    const timeBonus = Math.max(200, Math.round((150 - tripTimer) * 12));
     score += 1000 + timeBonus - cameraTickets * 100;
     const isNewBest = bestTime === 0 || tripTimer < bestTime;
     if (isNewBest) { bestTime = tripTimer; try { localStorage.setItem('xd_xz_amap3d_best', bestTime.toFixed(1)); } catch (_) {} }
@@ -1240,8 +1269,8 @@
 
   function prepare3DCamera(vw, vh) {
     viewW = vw; viewH = vh;
-    focalLen = Math.min(vw * 0.95, vh * 0.92);
-    horizonY = vh * 0.34;
+    focalLen = Math.min(vw * 0.92, vh * 0.88);
+    horizonY = cameraMode === 'shoulder' ? vh * 0.43 : (cameraMode === 'chase' ? vh * 0.40 : vh * 0.34);
     cosYaw = Math.cos(cam.yaw);
     sinYaw = Math.sin(cam.yaw);
     cosPitch = Math.cos(cam.pitch);
@@ -1558,6 +1587,261 @@
     ctx.restore();
   }
 
+  function drawRoadSlice(a, b, segIdx, th, flowPhase, isBridge, segTunnel, isFwy, isFinish) {
+    if (isBridge) {
+      const wL0 = project3D(a.x - a.nx * 460, a.y - a.ny * 460, -14);
+      const wR0 = project3D(a.x + a.nx * 460, a.y + a.ny * 460, -14);
+      const wR1 = project3D(b.x + b.nx * 460, b.y + b.ny * 460, -14);
+      const wL1 = project3D(b.x - b.nx * 460, b.y - b.ny * 460, -14);
+      drawQuad3D(wL0, wR0, wR1, wL1, activeThemeKey === 'day' ? '#0e85a6' : '#0b3c54');
+    }
+
+    const pad = isBridge ? 18 : 13;
+    const sL0 = project3D(a.x - a.nx * (a.hw + pad), a.y - a.ny * (a.hw + pad), 0);
+    const sR0 = project3D(a.x + a.nx * (a.hw + pad), a.y + a.ny * (a.hw + pad), 0);
+    const sR1 = project3D(b.x + b.nx * (b.hw + pad), b.y + b.ny * (b.hw + pad), 0);
+    const sL1 = project3D(b.x - b.nx * (b.hw + pad), b.y - b.ny * (b.hw + pad), 0);
+    drawQuad3D(sL0, sR0, sR1, sL1, segTunnel ? '#1e293b' : th.shoulder);
+
+    const rL0 = project3D(a.x - a.nx * a.hw, a.y - a.ny * a.hw, 0.5);
+    const rR0 = project3D(a.x + a.nx * a.hw, a.y + a.ny * a.hw, 0.5);
+    const rR1 = project3D(b.x + b.nx * b.hw, b.y + b.ny * b.hw, 0.5);
+    const rL1 = project3D(b.x - b.nx * b.hw, b.y - b.ny * b.hw, 0.5);
+    drawQuad3D(rL0, rR0, rR1, rL1, segTunnel ? '#171f2b' : (isFwy ? th.asphaltFwy : th.asphalt));
+
+    if (isFwy || isBridge) {
+      const gL0 = project3D(a.x - a.nx * (a.hw + 4), a.y - a.ny * (a.hw + 4), 11);
+      const gL1 = project3D(b.x - b.nx * (b.hw + 4), b.y - b.ny * (b.hw + 4), 11);
+      const gR0 = project3D(a.x + a.nx * (a.hw + 4), a.y + a.ny * (a.hw + 4), 11);
+      const gR1 = project3D(b.x + b.nx * (b.hw + 4), b.y + b.ny * (b.hw + 4), 11);
+      drawQuad3D(rL0, rL1, gL1, gL0, 'rgba(148,163,184,0.65)');
+      drawQuad3D(rR0, rR1, gR1, gR0, 'rgba(148,163,184,0.65)');
+    }
+
+    // AMAP 3D GLOWING CYAN NAVIGATION CARPET
+    const cw = a.hw * 0.28;
+    const cL0 = project3D(a.x - a.nx * cw, a.y - a.ny * cw, 1.2);
+    const cR0 = project3D(a.x + a.nx * cw, a.y + a.ny * cw, 1.2);
+    const cR1 = project3D(b.x + b.nx * cw, b.y + b.ny * cw, 1.2);
+    const cL1 = project3D(b.x - b.nx * cw, b.y - b.ny * cw, 1.2);
+    drawQuad3D(cL0, cR0, cR1, cL1, th.carpet);
+
+    if (segIdx !== null && ((segIdx - Math.floor(flowPhase)) % 4 + 4) % 4 === 0 && cL0 && cR0 && cL1 && cR1) {
+      const midF = project3D(b.x, b.y, 1.5);
+      const leftB = project3D(a.x - a.nx * (cw * 0.65), a.y - a.ny * (cw * 0.65), 1.5);
+      const rightB = project3D(a.x + a.nx * (cw * 0.65), a.y + a.ny * (cw * 0.65), 1.5);
+      if (midF && leftB && rightB) {
+        ctx.strokeStyle = th.carpetEdge;
+        ctx.lineWidth = Math.max(1.5, midF.s * 4.5);
+        ctx.beginPath();
+        ctx.moveTo(leftB.x, leftB.y); ctx.lineTo(midF.x, midF.y); ctx.lineTo(rightB.x, rightB.y);
+        ctx.stroke();
+      }
+    }
+
+    if (segIdx === null || segIdx % 2 === 0) {
+      const laneRatios = isFwy ? [-0.33, 0.33] : [0];
+      for (const lr of laneRatios) {
+        const m0 = project3D(a.x + a.nx * (a.hw * lr), a.y + a.ny * (a.hw * lr), 1);
+        const m1 = project3D(b.x + b.nx * (b.hw * lr), b.y + b.ny * (b.hw * lr), 1);
+        if (m0 && m1) {
+          ctx.strokeStyle = isFwy ? 'rgba(255,255,255,0.75)' : 'rgba(250, 204, 21, 0.85)';
+          ctx.lineWidth = Math.max(1.2, m0.s * 3.5);
+          ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y); ctx.stroke();
+        }
+      }
+    }
+
+    if (isFinish) {
+      drawQuad3D(rL0, rR0, rR1, rL1, 'rgba(251, 191, 36, 0.72)', '#ffffff', 3);
+    }
+
+    if (segTunnel) {
+      const thH = 74;
+      const tL0 = project3D(a.x - a.nx * (a.hw + 8), a.y - a.ny * (a.hw + 8), thH);
+      const tR0 = project3D(a.x + a.nx * (a.hw + 8), a.y + a.ny * (a.hw + 8), thH);
+      const tR1 = project3D(b.x + b.nx * (b.hw + 8), b.y + b.ny * (b.hw + 8), thH);
+      const tL1 = project3D(b.x - b.nx * (b.hw + 8), b.y - b.ny * (b.hw + 8), thH);
+      drawQuad3D(sL0, sL1, tL1, tL0, '#1e293b', 'rgba(148,163,184,0.16)', 1);
+      drawQuad3D(sR0, sR1, tR1, tR0, '#1e293b', 'rgba(148,163,184,0.16)', 1);
+      drawQuad3D(tL0, tR0, tR1, tL1, '#0f172a');
+      if (segIdx !== null && segIdx % 3 === 0) {
+        const lightL = project3D(a.x - a.nx * (a.hw * 0.55), a.y - a.ny * (a.hw * 0.55), thH - 2);
+        const lightR = project3D(a.x + a.nx * (a.hw * 0.55), a.y + a.ny * (a.hw * 0.55), thH - 2);
+        [lightL, lightR].forEach(lp => {
+          if (!lp) return;
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath(); ctx.arc(lp.x, lp.y, Math.max(2, lp.s * 5.2), 0, Math.PI * 2); ctx.fill();
+        });
+      }
+    }
+  }
+
+  function drawOverShoulderOverlay(vw, vh, th, inTunnel) {
+    const isPeach = selectedVehicle === 'peach';
+    const isTaxi = selectedVehicle === 'taxi';
+    const bob = Math.sin(performance.now() * 0.012) * Math.min(2.5, (car.speed / 350) * 2.5);
+    const leanX = -car.steerVisual * 14;
+    const sc = Math.min(vw / 420, vh / 760);
+    const uiScale = clamp(sc, 0.8, 1.35);
+
+    ctx.save();
+    ctx.translate(leanX * 0.45, bob);
+
+    // 1. Subtle Windshield A-Pillar & Upper Roof Rim (closed cabins: SUV & Taxi)
+    if (!isPeach) {
+      ctx.fillStyle = 'rgba(10, 15, 26, 0.52)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(vw * 0.07, 0); ctx.lineTo(vw * 0.025, vh * 0.78); ctx.lineTo(0, vh * 0.78);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(vw, 0); ctx.lineTo(vw * 0.945, 0); ctx.lineTo(vw * 0.98, vh * 0.78); ctx.lineTo(vw, vh * 0.78);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 2. Perspective Vehicle Hood extending ahead over the road!
+    const hoodTopY = vh * 0.825;
+    const hoodBotY = vh + 14;
+    const hoodCenterX = vw * 0.48 + leanX * 0.35;
+    const hoodTopW = Math.min(vw * 0.52, 340 * uiScale);
+    const hoodBotW = Math.min(vw * 0.94, 620 * uiScale);
+
+    const hoodGrad = ctx.createLinearGradient(0, hoodTopY, 0, hoodBotY);
+    if (isPeach) {
+      hoodGrad.addColorStop(0, '#ff9bd0');
+      hoodGrad.addColorStop(0.55, '#ec4899');
+      hoodGrad.addColorStop(1, '#2c2654');
+    } else if (isTaxi) {
+      hoodGrad.addColorStop(0, '#fde047');
+      hoodGrad.addColorStop(0.55, '#eab308');
+      hoodGrad.addColorStop(1, '#a16207');
+    } else {
+      hoodGrad.addColorStop(0, th.headlights || inTunnel ? '#cbd5e1' : '#f8fafc');
+      hoodGrad.addColorStop(0.55, th.headlights || inTunnel ? '#94a3b8' : '#e2e8f0');
+      hoodGrad.addColorStop(1, '#64748b');
+    }
+
+    ctx.fillStyle = hoodGrad;
+    ctx.beginPath();
+    ctx.moveTo(hoodCenterX - hoodTopW * 0.5, hoodTopY);
+    ctx.quadraticCurveTo(hoodCenterX, hoodTopY - 12 * uiScale, hoodCenterX + hoodTopW * 0.5, hoodTopY);
+    ctx.lineTo(hoodCenterX + hoodBotW * 0.5, hoodBotY);
+    ctx.lineTo(hoodCenterX - hoodBotW * 0.5, hoodBotY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hood contour highlight lines & ADAS proximity alert glow!
+    ctx.strokeStyle = car.proximityWarn > 0.25
+      ? `rgba(239, 68, 68, ${0.5 + car.proximityWarn * 0.5})`
+      : (car.boostActive ? 'rgba(56, 189, 248, 0.85)' : 'rgba(255, 255, 255, 0.32)');
+    ctx.lineWidth = car.proximityWarn > 0.25 ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(hoodCenterX - hoodTopW * 0.48, hoodTopY);
+    ctx.quadraticCurveTo(hoodCenterX, hoodTopY - 12 * uiScale, hoodCenterX + hoodTopW * 0.48, hoodTopY);
+    ctx.stroke();
+
+    // Subtle hood crease lines
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+    ctx.lineWidth = 1.5;
+    [-0.24, 0.24].forEach(r => {
+      ctx.beginPath();
+      ctx.moveTo(hoodCenterX + hoodTopW * r, hoodTopY + 3);
+      ctx.lineTo(hoodCenterX + hoodBotW * (r * 1.12), hoodBotY - 10);
+      ctx.stroke();
+    });
+
+    // Princess Peach gold emblem on nose
+    if (isPeach) {
+      ctx.fillStyle = '#f5c518';
+      ctx.beginPath();
+      ctx.arc(hoodCenterX, hoodTopY + 14 * uiScale, 8 * uiScale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+
+    // 3. Sleek Dashboard Cowl (bottom trim)
+    const dashY = vh * 0.885;
+    ctx.fillStyle = isPeach ? 'rgba(30, 24, 58, 0.92)' : 'rgba(15, 23, 42, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(0, dashY + 16);
+    ctx.quadraticCurveTo(vw * 0.36, dashY - 10, vw * 0.65, dashY + 8);
+    ctx.lineTo(vw, dashY + 24);
+    ctx.lineTo(vw, vh + 20);
+    ctx.lineTo(0, vh + 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Rotating Steering Wheel (Taiwan Left-Hand Drive, slightly left of center!)
+    const wheelX = vw * 0.35 + leanX * 0.2;
+    const wheelY = vh * 0.935;
+    const wheelR = clamp(Math.min(vw, vh) * 0.105, 40, 62);
+    ctx.save();
+    ctx.translate(wheelX, wheelY);
+    ctx.rotate(car.steerVisual * 0.78);
+    // Outer rim
+    ctx.strokeStyle = isPeach ? '#f472b6' : '#334155';
+    ctx.lineWidth = wheelR * 0.19;
+    ctx.beginPath(); ctx.arc(0, 0, wheelR, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = isPeach ? '#fbcfe8' : '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, wheelR, 0, Math.PI * 2); ctx.stroke();
+    // Top center racing marker
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = wheelR * 0.18;
+    ctx.beginPath(); ctx.arc(0, 0, wheelR, -Math.PI / 2 - 0.16, -Math.PI / 2 + 0.16); ctx.stroke();
+    // Spokes & Hub
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = wheelR * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(-wheelR * 0.92, 0); ctx.lineTo(wheelR * 0.92, 0);
+    ctx.moveTo(0, 0); ctx.lineTo(0, wheelR * 0.92);
+    ctx.stroke();
+    ctx.fillStyle = isPeach ? '#f5c518' : '#0f172a';
+    ctx.beginPath(); ctx.arc(0, 0, wheelR * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+
+    // 5. Over-the-Shoulder Driver Left Shoulder & Head Framing (bottom-left edge, looking over driver's right shoulder!)
+    const drvX = vw * 0.14 + leanX * 0.5;
+    const drvY = vh * 0.96;
+    const drvS = clamp(Math.min(vw, vh) * 0.0022, 0.72, 1.2);
+    ctx.save();
+    ctx.translate(drvX, drvY);
+    ctx.scale(drvS, drvS);
+
+    if (isPeach) {
+      // Princess Peach's pink shoulder dress + golden hair + tiny crown + swaying blonde ponytail!
+      ctx.fillStyle = '#ff85c4';
+      ctx.beginPath(); ctx.ellipse(-10, 38, 92, 62, -0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f9cf28';
+      ctx.beginPath(); ctx.arc(-6, -42, 42, 0, Math.PI * 2); ctx.fill();
+      // Gold crown
+      ctx.fillStyle = '#f5be14';
+      ctx.beginPath();
+      ctx.moveTo(-24, -76); ctx.lineTo(-14, -96); ctx.lineTo(-4, -80); ctx.lineTo(6, -98); ctx.lineTo(16, -76);
+      ctx.closePath(); ctx.fill();
+      // Swaying blonde ponytail with blue hair tie!
+      ctx.save();
+      ctx.translate(-4 + car.ponytailSway * 22, -26);
+      ctx.rotate(car.ponytailSway * 0.45);
+      ctx.fillStyle = '#f8ca22';
+      ctx.beginPath(); ctx.ellipse(0, 26, 20, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.ellipse(0, -2, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else {
+      // Realistic driver jacket shoulder & head silhouette framing the left corner (subtle, unobtrusive)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath(); ctx.ellipse(-18, 42, 98, 66, -0.16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.beginPath(); ctx.arc(-18, -36, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   function render() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const vw = canvas.width / dpr, vh = canvas.height / dpr;
@@ -1574,9 +1858,10 @@
     draw3DSkyAndMountains(th, inTunnel);
 
     // Visible 3D draw window (Painter's Algorithm: FAR -> NEAR!)
-    const startIdx = Math.max(0, car.segIdx - 3);
-    const endIdx = Math.min(spine.length - 2, car.segIdx + 44);
-    const flowPhase = (performance.now() * 0.015) % 4;
+    const startIdx = Math.max(0, car.segIdx - 2);
+    const endIdx = Math.min(spine.length - 2, car.segIdx + 46);
+    const flowPhase = (performance.now() * 0.011) % 4;
+    const finishIdx = Math.floor(spine.length * 0.985);
 
     // 1. Draw Road Segments + Rivers + 3D Amap Cyan Lane Carpet + 3D Tunnel Ribs (FAR -> NEAR)
     for (let i = endIdx; i >= startIdx; i--) {
@@ -1584,105 +1869,28 @@
       const segTunnel = a.zone === 'tunnel_mz' || a.zone === 'tunnel_fd';
       const isFwy = a.zone === 'freeway' || segTunnel;
       const isBridge = Math.abs(a.s - jingmeiBridgeS) < 160 || Math.abs(a.s - xialiaoBridgeS) < 90;
+      const isFinish = i === finishIdx;
 
-      // River water beneath bridge!
-      if (isBridge) {
-        const wL0 = project3D(a.x - a.nx * 460, a.y - a.ny * 460, -14);
-        const wR0 = project3D(a.x + a.nx * 460, a.y + a.ny * 460, -14);
-        const wR1 = project3D(b.x + b.nx * 460, b.y + b.ny * 460, -14);
-        const wL1 = project3D(b.x - b.nx * 460, b.y - b.ny * 460, -14);
-        drawQuad3D(wL0, wR0, wR1, wL1, activeThemeKey === 'day' ? '#0e85a6' : '#0b3c54');
-      }
-
-      // Shoulder & Guardrail deck
-      const pad = isBridge ? 18 : 13;
-      const sL0 = project3D(a.x - a.nx * (a.hw + pad), a.y - a.ny * (a.hw + pad), 0);
-      const sR0 = project3D(a.x + a.nx * (a.hw + pad), a.y + a.ny * (a.hw + pad), 0);
-      const sR1 = project3D(b.x + b.nx * (b.hw + pad), b.y + b.ny * (b.hw + pad), 0);
-      const sL1 = project3D(b.x - b.nx * (b.hw + pad), b.y - b.ny * (b.hw + pad), 0);
-      drawQuad3D(sL0, sR0, sR1, sL1, segTunnel ? '#1e293b' : th.shoulder);
-
-      // Asphalt surface
-      const rL0 = project3D(a.x - a.nx * a.hw, a.y - a.ny * a.hw, 0.5);
-      const rR0 = project3D(a.x + a.nx * a.hw, a.y + a.ny * a.hw, 0.5);
-      const rR1 = project3D(b.x + b.nx * b.hw, b.y + b.ny * b.hw, 0.5);
-      const rL1 = project3D(b.x - b.nx * b.hw, b.y - b.ny * b.hw, 0.5);
-      drawQuad3D(rL0, rR0, rR1, rL1, segTunnel ? '#171f2b' : (isFwy ? th.asphaltFwy : th.asphalt));
-
-      // Guardrail 3D vertical walls on bridges/freeways
-      if (isFwy || isBridge) {
-        const gL0 = project3D(a.x - a.nx * (a.hw + 4), a.y - a.ny * (a.hw + 4), 11);
-        const gL1 = project3D(b.x - b.nx * (b.hw + 4), b.y - b.ny * (b.hw + 4), 11);
-        const gR0 = project3D(a.x + a.nx * (a.hw + 4), a.y + a.ny * (a.hw + 4), 11);
-        const gR1 = project3D(b.x + b.nx * (b.hw + 4), b.y + b.ny * (b.hw + 4), 11);
-        drawQuad3D(rL0, rL1, gL1, gL0, 'rgba(148,163,184,0.65)');
-        drawQuad3D(rR0, rR1, gR1, gR0, 'rgba(148,163,184,0.65)');
-      }
-
-      // AMAP 3D GLOWING CYAN NAVIGATION CARPET (高德車道級發光導航光帶!)
-      const cw = a.hw * 0.28;
-      const cL0 = project3D(a.x - a.nx * cw, a.y - a.ny * cw, 1.2);
-      const cR0 = project3D(a.x + a.nx * cw, a.y + a.ny * cw, 1.2);
-      const cR1 = project3D(b.x + b.nx * cw, b.y + b.ny * cw, 1.2);
-      const cL1 = project3D(b.x - b.nx * cw, b.y - b.ny * cw, 1.2);
-      drawQuad3D(cL0, cR0, cR1, cL1, th.carpet);
-
-      // Animated flowing chevron arrows on the 3D navigation carpet!
-      if (((i - Math.floor(flowPhase)) % 4 + 4) % 4 === 0 && cL0 && cR0 && cL1 && cR1) {
-        const midF = project3D(b.x, b.y, 1.5);
-        const leftB = project3D(a.x - a.nx * (cw * 0.65), a.y - a.ny * (cw * 0.65), 1.5);
-        const rightB = project3D(a.x + a.nx * (cw * 0.65), a.y + a.ny * (cw * 0.65), 1.5);
-        if (midF && leftB && rightB) {
-          ctx.strokeStyle = th.carpetEdge;
-          ctx.lineWidth = Math.max(1.5, midF.s * 4.5);
-          ctx.beginPath();
-          ctx.moveTo(leftB.x, leftB.y); ctx.lineTo(midF.x, midF.y); ctx.lineTo(rightB.x, rightB.y);
-          ctx.stroke();
-        }
-      }
-
-      // Road lane markings
-      if (i % 2 === 0) {
-        const laneRatios = isFwy ? [-0.33, 0.33] : [0];
-        for (const lr of laneRatios) {
-          const m0 = project3D(a.x + a.nx * (a.hw * lr), a.y + a.ny * (a.hw * lr), 1);
-          const m1 = project3D(b.x + b.nx * (b.hw * lr), b.y + b.ny * (b.hw * lr), 1);
-          if (m0 && m1) {
-            ctx.strokeStyle = isFwy ? 'rgba(255,255,255,0.75)' : 'rgba(250, 204, 21, 0.85)';
-            ctx.lineWidth = Math.max(1.2, m0.s * 3.5);
-            ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y); ctx.stroke();
-          }
-        }
-      }
-
-      // Checkered Finish Bay at 建成路78號!
-      if (i === Math.floor(spine.length * 0.985)) {
-        drawQuad3D(rL0, rR0, rR1, rL1, 'rgba(251, 191, 36, 0.72)', '#ffffff', 3);
-      }
-
-      // 3D Tunnel Concrete Walls, Ceiling & Glowing Amber LED Lights (木柵隧道 & 福德隧道!)
-      if (segTunnel) {
-        const thH = 74;
-        const tL0 = project3D(a.x - a.nx * (a.hw + 8), a.y - a.ny * (a.hw + 8), thH);
-        const tR0 = project3D(a.x + a.nx * (a.hw + 8), a.y + a.ny * (a.hw + 8), thH);
-        const tR1 = project3D(b.x + b.nx * (b.hw + 8), b.y + b.ny * (b.hw + 8), thH);
-        const tL1 = project3D(b.x - b.nx * (b.hw + 8), b.y - b.ny * (b.hw + 8), thH);
-        drawQuad3D(sL0, sL1, tL1, tL0, '#1e293b', 'rgba(148,163,184,0.16)', 1);
-        drawQuad3D(sR0, sR1, tR1, tR0, '#1e293b', 'rgba(148,163,184,0.16)', 1);
-        drawQuad3D(tL0, tR0, tR1, tL1, '#0f172a');
-        if (i % 3 === 0) {
-          const lightL = project3D(a.x - a.nx * (a.hw * 0.55), a.y - a.ny * (a.hw * 0.55), thH - 2);
-          const lightR = project3D(a.x + a.nx * (a.hw * 0.55), a.y + a.ny * (a.hw * 0.55), thH - 2);
-          [lightL, lightR].forEach(lp => {
-            if (!lp) return;
-            ctx.fillStyle = '#fbbf24';
-            ctx.beginPath(); ctx.arc(lp.x, lp.y, Math.max(2, lp.s * 5.2), 0, Math.PI * 2); ctx.fill();
+      // Subdivide nearest 4 segments into 4 micro-slices so low first-person view never clips near camera!
+      if (i <= car.segIdx + 3) {
+        const sub = 4;
+        for (let k = sub - 1; k >= 0; k--) {
+          const t0 = k / sub, t1 = (k + 1) / sub;
+          const lerpPt = (t) => ({
+            x: a.x + (b.x - a.x) * t,
+            y: a.y + (b.y - a.y) * t,
+            nx: a.nx + (b.nx - a.nx) * t,
+            ny: a.ny + (b.ny - a.ny) * t,
+            hw: a.hw + (b.hw - a.hw) * t
           });
+          drawRoadSlice(lerpPt(t0), lerpPt(t1), k === 0 ? i : null, th, flowPhase, isBridge, segTunnel, isFwy, isFinish && k === 0);
         }
+      } else {
+        drawRoadSlice(a, b, i, th, flowPhase, isBridge, segTunnel, isFwy, isFinish);
       }
     }
 
-    // 2. Collect ALL 3D objects in view (Buildings, Trees, AI Cars, Pickups, Gantries, eTag, Speed Cams, Lights) & depth-sort FAR -> NEAR!
+    // 2. Collect ALL 3D objects in view & depth-sort FAR -> NEAR!
     const drawList = [];
     const minS = spine[startIdx].s - 60, maxS = spine[endIdx].s + 60;
 
@@ -1726,13 +1934,27 @@
       if (pr && pr.d < 1450) drawList.push({ d: pr.d, type: 'ai', obj: ai });
     }
 
-    // Player car depth
-    const playerPr = project3D(car.x, car.y, 0);
-    if (playerPr) drawList.push({ d: playerPr.d, type: 'player', obj: car });
+    // Player 3D exterior vehicle (shown in Chase & Amap overview; in Shoulder mode we render the over-the-shoulder hood & cockpit!)
+    if (cameraMode !== 'shoulder') {
+      const playerPr = project3D(car.x, car.y, 0);
+      if (playerPr) drawList.push({ d: playerPr.d, type: 'player', obj: car });
+    }
 
     drawList.sort((a, b) => b.d - a.d);
 
     const useLights = th.headlights || inTunnel;
+
+    // In first-person over-the-shoulder night/tunnel mode, cast headlight cones onto the road ahead!
+    if (cameraMode === 'shoulder' && useLights) {
+      const dx = Math.cos(car.angle), dy = Math.sin(car.angle);
+      const nx = -dy, ny = dx;
+      const h0 = project3D(car.x + dx * 28 - nx * 13, car.y + dy * 28 - ny * 13, 2);
+      const h1 = project3D(car.x + dx * 28 + nx * 13, car.y + dy * 28 + ny * 13, 2);
+      const h2 = project3D(car.x + dx * 240 + nx * 62, car.y + dy * 240 + ny * 62, 2);
+      const h3 = project3D(car.x + dx * 240 - nx * 62, car.y + dy * 240 - ny * 62, 2);
+      drawQuad3D(h0, h1, h2, h3, 'rgba(255, 248, 200, 0.16)');
+    }
+
     for (const item of drawList) {
       if (item.type === 'bldg') {
         const b = item.obj;
@@ -1819,6 +2041,11 @@
       } else if (item.type === 'player') {
         draw3DCarEntity(car.x, car.y, car.angle, selectedVehicle, '#ffffff', car.braking, useLights, car.steerVisual, car.ponytailSway, true);
       }
+    }
+
+    // 3. First-Person Over-the-Shoulder Hood, Steering Wheel & Driver Silhouette Overlay!
+    if (cameraMode === 'shoulder') {
+      drawOverShoulderOverlay(vw, vh, th, inTunnel);
     }
 
     ctx.restore();
@@ -1933,6 +2160,20 @@
     });
     document.getElementById('btn-theme').innerHTML = `${THEMES[k].label.split(' ')[0]}<span class="hidden sm:inline"> ${THEMES[k].label.split(' ')[1]}</span>`;
   };
+  window.cycleCameraMode = () => {
+    const ord = ['shoulder', 'chase', 'amap'];
+    cameraMode = ord[(ord.indexOf(cameraMode) + 1) % ord.length];
+    const meta = {
+      shoulder: { icon: '👁️', short: '越肩', toast: '👁️ 第一人稱越肩視角', tag: '越肩視角' },
+      chase:    { icon: '🚗', short: '追尾', toast: '🚗 低位緊貼追尾視角', tag: '追尾視角' },
+      amap:     { icon: '🛰️', short: '高空', toast: '🛰️ 高德 3D 車道俯視', tag: '3D車道' }
+    }[cameraMode];
+    const btn = document.getElementById('btn-cam');
+    if (btn) btn.innerHTML = `${meta.icon}<span class="hidden sm:inline"> ${meta.short}</span>`;
+    const hint = document.getElementById('hud-auto-hint');
+    if (hint) hint.textContent = meta.tag;
+    showToast(meta.toast, 'text-sky-200');
+  };
   window.cycleTheme = () => {
     const ord = ['night', 'day', 'dusk'];
     window.setTheme(ord[(ord.indexOf(activeThemeKey) + 1) % ord.length]);
@@ -1952,7 +2193,9 @@
     document.getElementById('start-modal').classList.add('hidden');
     document.getElementById('finish-modal').classList.add('hidden');
     document.getElementById('finish-modal').classList.remove('flex');
-    showToast('🧭 3D 車道級導航啟動！', 'text-sky-200');
+    const hint = document.getElementById('hud-auto-hint');
+    if (hint) hint.textContent = cameraMode === 'shoulder' ? '越肩視角' : (cameraMode === 'chase' ? '追尾視角' : '3D車道');
+    showToast('👁️ 第一人稱越肩導航啟動！', 'text-sky-200');
     speakNav('導航開始，從新店長春路十五巷四號出發，往汐止建成路七十八號');
   };
   window.restartTrip = () => window.startTrip();
@@ -1993,6 +2236,7 @@
     if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
     if (e.code === 'Space') keys.boost = true;
     if (e.code === 'KeyH') keys.horn = true;
+    if (e.code === 'KeyC') window.cycleCameraMode();
     if (e.code === 'KeyT') window.cycleTheme();
     if (e.code === 'KeyV') window.toggleVoice();
     if (e.code === 'KeyR' && gameState === 'playing') window.restartTrip();
