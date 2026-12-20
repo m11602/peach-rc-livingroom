@@ -261,7 +261,7 @@
               <span id="gps-dist-next" class="text-base sm:text-lg font-black tabular-nums text-white leading-none">100m</span>
               <span id="gps-road-tag" class="text-xs font-bold text-emerald-100/90 truncate">長春路15巷</span>
             </div>
-            <div id="gps-instruction" class="text-xs sm:text-sm font-bold text-emerald-50/95 truncate mt-0.5">右轉長春路，續行新坡一街</div>
+            <div id="gps-instruction" class="text-xs sm:text-sm font-bold text-emerald-50/95 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug mt-0.5">右轉長春路，續行新坡一街</div>
           </div>
         </div>
 
@@ -272,7 +272,7 @@
             <span class="text-sky-300 scale-110 drop-shadow-[0_0_6px_rgba(56,189,248,0.9)]">⬆️</span>
             <span class="text-slate-500">↱</span>
           </div>
-          <div class="amap-lane-strip rounded-xl px-2.5 py-1 flex items-center gap-2 text-xs text-slate-200">
+          <div class="amap-lane-strip rounded-xl px-2.5 py-1 flex items-center gap-2 text-xs text-slate-200 whitespace-nowrap">
             <span id="hud-rem-km" class="font-bold tabular-nums text-sky-300">剩 21.7 km</span>
             <span class="text-white/20">|</span>
             <span id="hud-timer" class="font-mono tabular-nums text-amber-300">00:00</span>
@@ -284,10 +284,10 @@
 
       <!-- Right: Utility Action Bar (Theme Day/Dusk/Night, Voice, Controls, Reset) -->
       <div class="pointer-events-auto flex flex-col items-end gap-1.5">
-        <div class="glass-panel rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 text-xs">
+        <div class="glass-panel rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 text-xs whitespace-nowrap">
           <button id="btn-cam" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" title="切換視角：越肩／追尾／高空 (C)" onclick="cycleCameraMode()">👁️<span class="hidden sm:inline"> 越肩</span></button>
           <button id="btn-theme" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換晝夜主題 (T)" onclick="cycleTheme()">🌙<span class="hidden sm:inline"> 夜間</span></button>
-          <button id="btn-touch-toggle" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換操作模式" onclick="cycleTouchControlMode()">🕹️ 搖桿</button>
+          <button id="btn-touch-toggle" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="切換操作模式" onclick="cycleTouchControlMode()">🕹️<span class="hidden sm:inline"> 搖桿</span></button>
           <button id="btn-voice" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" title="開關語音導航 (V)" onclick="toggleVoice()">🗣️</button>
           <button id="btn-sound" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="開關音效 (M)" onclick="toggleSound()">🔊</button>
           <button id="btn-reset" class="btn-hud px-2 py-1.5 rounded-xl text-xs" title="重新出發 (R)" onclick="restartTrip()">🔄</button>
@@ -457,7 +457,7 @@
           <div>🕹️ <b>手機 MMO 虛擬搖桿</b>：往前推加速、左右微調車道、往後拉煞車，輕鬆欣賞真實台北街景！</div>
         </div>
 
-        <button onclick="startTrip()" class="w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #0ea5e9, #2563eb 55%, #10b981);">
+        <button onclick="startTrip()" class="sticky bottom-0 w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #0ea5e9, #2563eb 55%, #10b981);">
           開啟 OpenData 3D 導航，出發！🧭🚗
         </button>
       </div>
@@ -2863,7 +2863,7 @@
     document.getElementById('touch-controls').classList.toggle('hidden', !isBtn);
     const btn = document.getElementById('btn-touch-toggle');
     btn.classList.toggle('active', isJoy || isBtn);
-    btn.textContent = isJoy ? '🕹️ 搖桿' : (isBtn ? '🎛️ 按鍵' : '🕹️');
+    btn.innerHTML = isJoy ? '🕹️<span class="hidden sm:inline"> 搖桿</span>' : (isBtn ? '🎛️<span class="hidden sm:inline"> 按鍵</span>' : '🕹️');
     document.getElementById('amap-speed-card').style.bottom = isJoy ? '174px' : (isBtn ? '114px' : '12px');
     document.getElementById('minimap-wrap').style.bottom = isJoy ? '156px' : (isBtn ? '136px' : '12px');
     if (isJoy) positionJoyHome();
