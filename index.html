@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>客廳遙控車大冒險 — 碧姬公主卡丁車</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
+      background: #2b1810;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(28, 18, 14, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 228, 200, 0.18);
+      color: #fff6ee;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .btn-hud {
+      background: rgba(255, 245, 235, 0.1);
+      border: 1px solid rgba(255, 232, 208, 0.2);
+      color: #fff6ee;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-hud:hover {
+      background: rgba(255, 245, 235, 0.2);
+      border-color: rgba(255, 210, 170, 0.45);
+    }
+    .btn-hud:active {
+      transform: scale(0.95);
+    }
+    .btn-hud.active {
+      background: linear-gradient(135deg, #ff7ab8, #f2529b);
+      border-color: rgba(255, 220, 238, 0.7);
+      color: #fff;
+      font-weight: 700;
+    }
+    .rc-btn {
+      background: rgba(34, 22, 18, 0.78);
+      border: 2px solid rgba(255, 228, 200, 0.32);
+      color: #fff7ef;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.18);
+      transition: transform 0.08s ease, background 0.08s ease;
+      touch-action: none;
+    }
+    .rc-btn.pressed {
+      transform: scale(0.93);
+      background: rgba(255, 122, 184, 0.88);
+      border-color: #ffe2f0;
+    }
+    .rc-btn-boost {
+      background: linear-gradient(145deg, rgba(247, 198, 26, 0.88), rgba(240, 124, 22, 0.9));
+      border-color: #fff0a8;
+      color: #2b1404;
+      font-weight: 800;
+    }
+    .rc-btn-boost.pressed {
+      background: linear-gradient(145deg, #ffe259, #ff6b2b);
+      transform: scale(0.93);
+    }
+    .rc-btn-drift {
+      background: linear-gradient(145deg, rgba(102, 198, 255, 0.85), rgba(56, 132, 235, 0.9));
+      border-color: #d6f0ff;
+      color: #091b33;
+      font-weight: 800;
+    }
+    .rc-btn-drift.pressed {
+      background: linear-gradient(145deg, #a8e4ff, #ff7ab8);
+      transform: scale(0.93);
+    }
+    #steer-pad {
+      touch-action: none;
+      background: rgba(34, 22, 18, 0.74);
+      border: 2px solid rgba(255, 228, 200, 0.32);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.16);
+    }
+    .steer-half {
+      transition: background 0.08s ease, transform 0.08s ease;
+    }
+    .steer-half.pressed {
+      background: rgba(255, 122, 184, 0.82);
+      color: #ffffff;
+    }
+    /* MMO-style 360° Virtual Joystick */
+    #mmo-joy-zone {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 52vw;
+      height: 55vh;
+      max-width: 340px;
+      max-height: 320px;
+      touch-action: none;
+      z-index: 19;
+    }
+    #mmo-joy-base {
+      position: absolute;
+      width: 132px;
+      height: 132px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255, 190, 220, 0.08) 0%, rgba(30, 18, 14, 0.56) 72%, rgba(255, 140, 195, 0.24) 100%);
+      border: 2px solid rgba(255, 220, 200, 0.34);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.38), inset 0 0 18px rgba(255, 150, 205, 0.12);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    #mmo-joy-base.active {
+      border-color: rgba(255, 140, 200, 0.85);
+      box-shadow: 0 0 22px rgba(255, 122, 184, 0.32), inset 0 0 20px rgba(255, 140, 200, 0.22);
+    }
+    #mmo-joy-ring-arrow {
+      position: absolute;
+      inset: 8px;
+      border-radius: 9999px;
+      border: 1.5px dashed rgba(255, 228, 200, 0.2);
+      pointer-events: none;
+    }
+    #mmo-joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #ffd0e8 0%, #ff7ab8 48%, #d93884 100%);
+      border: 2.5px solid rgba(255, 245, 250, 0.9);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.48), 0 0 14px rgba(255, 122, 184, 0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .mmo-skill-btn {
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45), inset 0 1.5px 0 rgba(255,255,255,0.28);
+      transition: transform 0.08s ease, filter 0.08s ease;
+    }
+    .mmo-skill-btn.pressed {
+      transform: scale(0.9);
+      filter: brightness(1.18);
+    }
+    .modal-card {
+      background: rgba(28, 18, 14, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 214, 178, 0.26);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      color: #fff7f0;
+    }
+    .mode-card {
+      background: rgba(255, 245, 235, 0.07);
+      border: 1.5px solid rgba(255, 225, 198, 0.18);
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .mode-card:hover {
+      background: rgba(255, 245, 235, 0.14);
+      border-color: rgba(255, 150, 205, 0.55);
+      transform: translateY(-2px);
+    }
+    .mode-card.selected {
+      background: rgba(255, 122, 184, 0.2);
+      border-color: #ff8bc4;
+      box-shadow: 0 0 0 2px rgba(255, 139, 196, 0.25);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      65% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .toast-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .boost-bar-fill {
+      background: linear-gradient(90deg, #ff7ab8 0%, #f7c61a 60%, #48e5ff 100%);
+      transition: width 0.08s linear;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .safe-top {
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-left: max(10px, env(safe-area-inset-left));
+      padding-right: max(10px, env(safe-area-inset-right));
+    }
+    .safe-bottom {
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+    @media (max-height: 500px) {
+      #hud-bottom-left { display: none !important; }
+      #stats-pill { padding: 4px 10px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top HUD Bar -->
+    <div id="hud-top" class="pointer-events-none safe-top absolute top-0 left-0 right-0 sm:p-3.5 flex flex-wrap items-start justify-between gap-1.5 sm:gap-2 z-10">
+      <!-- Left: Mode & Telemetry -->
+      <div class="pointer-events-auto flex flex-col gap-1.5 max-w-full">
+        <div class="glass-panel rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1.5 sm:gap-3">
+          <div class="hidden sm:flex items-center gap-1.5 pr-1 border-r border-white/15">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_8px_#ff7ab8]"></span>
+            <span class="font-bold text-xs sm:text-sm tracking-wide text-pink-200">碧姬遙控車</span>
+          </div>
+          <div class="flex items-center gap-1 text-xs">
+            <button id="btn-mode-race" class="btn-hud active px-2 sm:px-2.5 py-1 rounded-xl text-xs" onclick="selectAndStartMode('race')">🏁 計時</button>
+            <button id="btn-mode-stars" class="btn-hud px-2 sm:px-2.5 py-1 rounded-xl text-xs" onclick="selectAndStartMode('stars')">⭐ 尋寶</button>
+            <button id="btn-mode-free" class="btn-hud px-2 sm:px-2.5 py-1 rounded-xl text-xs" onclick="selectAndStartMode('free')">🎮 自由</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Stats Pill -->
+        <div id="stats-pill" class="glass-panel rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm w-fit">
+          <div id="stat-primary-wrap" class="flex items-center gap-1.5">
+            <span id="stat-primary-label" class="text-amber-200/80 text-xs">圈數</span>
+            <span id="stat-primary-val" class="font-extrabold tabular-nums text-white">1 / 3</span>
+          </div>
+          <div class="w-px h-4 bg-white/15"></div>
+          <div id="stat-time-wrap" class="flex items-center gap-1.5">
+            <span id="stat-time-label" class="text-amber-200/80 text-xs">時間</span>
+            <span id="stat-time-val" class="font-mono font-bold tabular-nums text-amber-300">00:00.0</span>
+          </div>
+          <div class="w-px h-4 bg-white/15"></div>
+          <div class="flex items-center gap-1">
+            <span class="text-amber-200/80 text-xs">🧱</span>
+            <span id="stat-knocks-val" class="font-bold tabular-nums text-emerald-300">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Action Buttons -->
+      <div class="pointer-events-auto glass-panel rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 text-xs">
+        <button id="btn-cam" class="btn-hud px-2 sm:px-2.5 py-1.5 rounded-xl text-xs" title="切換鏡頭視角 (C)" onclick="toggleCameraMode()">🎥<span class="hidden sm:inline"> 跟隨</span></button>
+        <button id="btn-reset-blocks" class="btn-hud px-2 sm:px-2.5 py-1.5 rounded-xl text-xs" title="重新擺放所有積木" onclick="resetBlocksOnly()">🧱<span class="hidden sm:inline"> 重排積木</span></button>
+        <button id="btn-reset-car" class="btn-hud px-2 sm:px-2.5 py-1.5 rounded-xl text-xs" title="車子回起點 (R)" onclick="resetCarPosition()">↩️<span class="hidden sm:inline"> 回正</span></button>
+        <button id="btn-touch-toggle" class="btn-hud px-2 sm:px-2.5 py-1.5 rounded-xl text-xs" title="切換操作：MMO 搖桿 / 按鍵 / 關閉" onclick="cycleTouchControlMode()">🕹️ 搖桿</button>
+        <button id="btn-sound" class="btn-hud px-2 sm:px-2.5 py-1.5 rounded-xl text-xs" title="開關音效 (M)" onclick="toggleSound()">🔊</button>
+      </div>
+    </div>
+
+    <!-- Center Toast / Banner (Lap, Drift Boost, Tower Smash) -->
+    <div id="center-banner" class="pointer-events-none absolute top-28 sm:top-20 left-1/2 -translate-x-1/2 z-20 hidden">
+      <div id="center-banner-inner" class="toast-pop glass-panel rounded-full px-5 py-2 text-sm sm:text-base font-extrabold tracking-wide text-amber-200 border border-amber-300/40 whitespace-nowrap"></div>
+    </div>
+
+    <!-- Bottom-Left: Speedometer & Turbo Bar + Key Hints -->
+    <div id="hud-bottom-left" class="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-col gap-2">
+      <div class="glass-panel rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 w-40 sm:w-56">
+        <div class="flex items-baseline justify-between mb-1">
+          <div class="flex items-baseline gap-1">
+            <span id="hud-speed" class="text-xl sm:text-3xl font-black tabular-nums text-white leading-none">0</span>
+            <span class="text-xs text-amber-200/75 font-semibold">km/h</span>
+          </div>
+          <span id="hud-drift-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-200/80">TURBO</span>
+        </div>
+        <div class="w-full h-2 sm:h-2.5 rounded-full bg-black/50 overflow-hidden border border-white/15">
+          <div id="hud-boost-bar" class="boost-bar-fill h-full rounded-full" style="width: 100%"></div>
+        </div>
+        <div id="key-hints" class="hidden sm:flex items-center justify-between text-xs text-amber-100/65 mt-2 pt-1.5 border-t border-white/10">
+          <span>WASD / 方向鍵 駕駛</span>
+          <span>Space 加速 · Shift 甩尾</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Mini-map (shown in Follow Cam) -->
+    <div id="minimap-wrap" class="pointer-events-none absolute bottom-3 right-3 z-10 hidden sm:block">
+      <div class="glass-panel rounded-2xl p-2">
+        <canvas id="minimap-canvas" width="168" height="112" class="rounded-xl block"></canvas>
+      </div>
+    </div>
+
+    <!-- Touch Mode 1: MMO-Style 360° Floating Virtual Joystick + Skill Buttons -->
+    <div id="mmo-controls" class="pointer-events-none fixed inset-0 z-20 hidden">
+      <!-- Left half touch zone for floating/fixed 360° MMO joystick -->
+      <div id="mmo-joy-zone" class="pointer-events-auto">
+        <div id="mmo-joy-base">
+          <div id="mmo-joy-ring-arrow"></div>
+          <div id="mmo-joy-knob"></div>
+        </div>
+      </div>
+      <!-- Right MMO-style circular skill buttons (Boost, Drift, Reverse) -->
+      <div class="pointer-events-auto safe-bottom fixed bottom-0 right-0 flex items-end gap-3 p-4 sm:p-6">
+        <div class="flex flex-col items-center gap-2.5 mb-1">
+          <button id="mmo-drift" class="mmo-skill-btn rc-btn-drift w-14 h-14 text-xs leading-tight">
+            <span class="text-base">🌀</span>
+            <span>甩尾</span>
+          </button>
+          <button id="mmo-down" class="mmo-skill-btn rc-btn w-12 h-12 text-xs leading-tight">
+            <span>▼</span>
+            <span>倒車</span>
+          </button>
+        </div>
+        <button id="mmo-boost" class="mmo-skill-btn rc-btn-boost w-20 h-20 text-xs leading-tight">
+          <span class="text-2xl">⚡</span>
+          <span class="font-black text-sm">衝刺</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Touch Mode 2: Classic RC Transmitter Overlay (Slide Steering + Gas/Reverse/Drift/Boost) -->
+    <div id="touch-controls" class="pointer-events-none safe-bottom absolute bottom-0 left-0 right-0 sm:px-6 flex items-end justify-between z-20 hidden">
+      <!-- Left Unified Steering Rocker Pad (slide thumb smoothly left <-> right!) -->
+      <div class="pointer-events-auto flex flex-col items-start gap-2">
+        <div id="steer-pad" class="flex items-stretch rounded-3xl overflow-hidden" style="width: 164px; height: 78px;">
+          <div id="rc-left" class="steer-half flex-1 flex items-center justify-center text-2xl font-black text-amber-100 border-r border-white/15">◀</div>
+          <div id="rc-right" class="steer-half flex-1 flex items-center justify-center text-2xl font-black text-amber-100">▶</div>
+        </div>
+      </div>
+      <!-- Right Throttle / Reverse / Drift / Boost -->
+      <div class="pointer-events-auto flex items-end gap-2">
+        <div class="flex flex-col gap-2">
+          <div class="flex gap-2">
+            <button id="rc-drift" class="rc-btn rc-btn-drift w-14 h-12 rounded-2xl flex items-center justify-center text-xs">🌀甩尾</button>
+            <button id="rc-boost" class="rc-btn rc-btn-boost w-14 h-12 rounded-2xl flex items-center justify-center text-xs">⚡衝刺</button>
+          </div>
+          <button id="rc-down" class="rc-btn w-full h-12 rounded-2xl flex items-center justify-center text-sm font-bold">▼ 倒車 / 煞車</button>
+        </div>
+        <button id="rc-up" class="rc-btn rounded-3xl flex flex-col items-center justify-center text-xl font-extrabold" style="width: 74px; height: 106px;">
+          <span>▲</span>
+          <span class="text-xs mt-1">油門</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start Overlay Modal -->
+    <div id="start-modal" class="absolute inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-[3px]">
+      <div class="modal-card rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4">
+        <div class="flex items-center gap-4">
+          <!-- Mini live canvas preview of the Peach RC Car -->
+          <div class="shrink-0 w-20 h-20 rounded-2xl bg-amber-950/80 border border-amber-300/25 flex items-center justify-center overflow-hidden shadow-inner">
+            <canvas id="car-preview-canvas" width="96" height="96"></canvas>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">客廳遙控車大冒險</h1>
+            <p class="text-xs sm:text-sm text-amber-100/80 mt-1">駕駛你的碧姬公主迷你遙控車，在溫馨木地板客廳穿梭於茶几、鋼琴與滿地彩色積木之間！</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button class="mode-card selected rounded-2xl p-3 text-left" data-mode="race" onclick="pickStartMode('race')">
+            <div class="text-lg">🏁</div>
+            <div class="font-bold text-sm text-white mt-1">客廳計時賽</div>
+            <div class="text-xs text-amber-100/70 mt-0.5 leading-relaxed">繞茶几與積木彎道跑完 3 圈，挑戰最快紀錄！</div>
+          </button>
+          <button class="mode-card rounded-2xl p-3 text-left" data-mode="stars" onclick="pickStartMode('stars')">
+            <div class="text-lg">⭐</div>
+            <div class="font-bold text-sm text-white mt-1">積木尋寶</div>
+            <div class="text-xs text-amber-100/70 mt-0.5 leading-relaxed">60 秒內蒐集散落各處的星星皇冠，連續吃星加分！</div>
+          </button>
+          <button class="mode-card rounded-2xl p-3 text-left" data-mode="free" onclick="pickStartMode('free')">
+            <div class="text-lg">🧱</div>
+            <div class="font-bold text-sm text-white mt-1">自由撞積木</div>
+            <div class="text-xs text-amber-100/70 mt-0.5 leading-relaxed">無時間限制！加速撞飛 Mega Bloks 積木塔與紅白大輪！</div>
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs text-amber-100/85 flex flex-wrap items-center justify-between gap-2">
+          <span>🕹️ <b>手機 MMO 360° 虛擬搖桿</b>（右上可切按鍵模式）</span>
+          <span>⌨️ 電腦支援 WASD / 方向鍵 + Space 衝刺</span>
+        </div>
+
+        <button id="btn-start-game" onclick="beginGameFromModal()" class="w-full py-3 rounded-2xl font-black text-base text-white shadow-lg transition active:scale-[0.98]" style="background: linear-gradient(135deg, #ff7ab8, #f2529b 60%, #f5a623);">
+          出發開車！🏎️💨
+        </button>
+      </div>
+    </div>
+
+    <!-- Finish / Result Modal -->
+    <div id="result-modal" class="absolute inset-0 z-30 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-[4px]">
+      <div class="modal-card rounded-3xl max-w-md w-full p-6 text-center space-y-4">
+        <div id="result-emoji" class="text-5xl">🏆</div>
+        <div>
+          <h2 id="result-title" class="text-2xl font-black text-white">完賽！</h2>
+          <p id="result-subtitle" class="text-sm text-amber-200/85 mt-1"></p>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-3">
+            <div id="res-label-1" class="text-xs text-amber-200/75">成績</div>
+            <div id="res-val-1" class="text-lg font-black tabular-nums text-amber-300 mt-0.5">--</div>
+          </div>
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-3">
+            <div id="res-label-2" class="text-xs text-amber-200/75">最佳紀錄</div>
+            <div id="res-val-2" class="text-lg font-black tabular-nums text-pink-300 mt-0.5">--</div>
+          </div>
+          <div class="rounded-2xl bg-white/8 border border-white/10 p-3">
+            <div class="text-xs text-amber-200/75">撞飛積木</div>
+            <div id="res-val-3" class="text-lg font-black tabular-nums text-emerald-300 mt-0.5">0</div>
+          </div>
+        </div>
+        <div class="flex gap-2.5 pt-1">
+          <button onclick="restartCurrentMode()" class="flex-1 py-3 rounded-2xl font-extrabold text-sm text-white shadow-lg transition active:scale-95" style="background: linear-gradient(135deg, #ff7ab8, #f2529b);">再玩一次 🔄</button>
+          <button onclick="openStartModal()" class="px-4 py-3 rounded-2xl font-bold text-sm btn-hud">換模式</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. WORLD CONSTANTS & LIVING ROOM LAYOUT (1800 x 1200)
+  // =========================================================================
+  const WORLD_W = 1800;
+  const WORLD_H = 1200;
+  const WALL = 46;
+
+  // Canvas & contexts
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimap-canvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  // Offscreen floor texture cache for silky 60fps hardwood grain
+  let floorCanvas = null;
+
+  // Game state
+  let selectedStartMode = 'race';
+  let gameMode = 'race'; // 'race' | 'stars' | 'free'
+  let gameState = 'menu'; // 'menu' | 'playing' | 'finished'
+  let cameraMode = 'follow'; // 'follow' | 'room'
+  let soundEnabled = true;
+  let touchControlMode = 'off'; // 'off' | 'joystick' | 'buttons'
+
+  // Timing & counters
+  let modeTimer = 0;
+  let starsScore = 0;
+  let starsCombo = 0;
+  let starsComboTimer = 0;
+  let totalKnocks = 0;
+  let currentLap = 1;
+  const TOTAL_LAPS = 3;
+  let nextCheckpoint = 0;
+  let bestRaceTime = parseFloat(localStorage.getItem('peach_rc_best_race') || '0');
+  let bestStarScore = parseInt(localStorage.getItem('peach_rc_best_stars') || '0', 10);
+
+  // Camera state
+  const cam = {
+    x: 840,
+    y: 940,
+    zoom: 1.0,
+    shake: 0
+  };
+
+  // Input state
+  const keys = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    boost: false,
+    drift: false
+  };
+  const joy = {
+    active: false,
+    mag: 0,
+    angle: 0
+  };
+
+  // =========================================================================
+  // 2. WEB AUDIO SYNTHESIZER (RC Electric Motor, Plastic Clack, Boost, Chime)
+  // =========================================================================
+  const AudioEngine = {
+    ctx: null,
+    motorOsc: null,
+    motorOsc2: null,
+    motorGain: null,
+    initialized: false,
+
+    init() {
+      if (this.initialized) {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        // Continuous mini electric RC motor hum
+        this.motorGain = this.ctx.createGain();
+        this.motorGain.gain.value = 0.0;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 420;
+        filter.Q.value = 1.6;
+
+        this.motorOsc = this.ctx.createOscillator();
+        this.motorOsc.type = 'sawtooth';
+        this.motorOsc.frequency.value = 95;
+
+        this.motorOsc2 = this.ctx.createOscillator();
+        this.motorOsc2.type = 'triangle';
+        this.motorOsc2.frequency.value = 190;
+
+        this.motorOsc.connect(filter);
+        this.motorOsc2.connect(filter);
+        filter.connect(this.motorGain);
+        this.motorGain.connect(this.ctx.destination);
+
+        this.motorOsc.start();
+        this.motorOsc2.start();
+        this.initialized = true;
+      } catch (e) {
+        this.initialized = false;
+      }
+    },
+
+    updateMotor(speedRatio, boosting, drifting) {
+      if (!this.initialized || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (!soundEnabled || gameState !== 'playing') {
+        this.motorGain.gain.setTargetAtTime(0, now, 0.06);
+        return;
+      }
+      const absS = Math.min(1.3, Math.abs(speedRatio));
+      const baseFreq = 95 + absS * 210 + (boosting ? 95 : 0) + (drifting ? 35 : 0);
+      this.motorOsc.frequency.setTargetAtTime(baseFreq, now, 0.04);
+      this.motorOsc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.04);
+      const targetVol = absS > 0.03 ? (0.018 + absS * 0.032 + (boosting ? 0.02 : 0)) : 0.003;
+      this.motorGain.gain.setTargetAtTime(targetVol, now, 0.05);
+    },
+
+    playClack(intensity = 0.6, pitchMul = 1.0) {
+      if (!soundEnabled || !this.initialized || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      const f0 = (260 + Math.random() * 140) * pitchMul;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(95 * pitchMul, now + 0.075);
+      const vol = Math.min(0.2, 0.04 + intensity * 0.14);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    },
+
+    playTowerSmash() {
+      if (!soundEnabled || !this.initialized || !this.ctx) return;
+      [0, 0.04, 0.09, 0.14].forEach((delay, idx) => {
+        setTimeout(() => this.playClack(0.95 - idx * 0.15, 0.85 + idx * 0.22), delay * 1000);
+      });
+    },
+
+    playBoost() {
+      if (!soundEnabled || !this.initialized || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.22);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+    },
+
+    playChime(step = 0) {
+      if (!soundEnabled || !this.initialized || !this.ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
+      const f = notes[step % notes.length];
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.setValueAtTime(f * 1.25, now + 0.07);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    },
+
+    playFanfare() {
+      if (!soundEnabled || !this.initialized || !this.ctx) return;
+      const seq = [523.25, 659.25, 783.99, 1046.5];
+      seq.forEach((f, i) => {
+        const now = this.ctx.currentTime + i * 0.095;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.13, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      });
+    }
+  };
+
+  // =========================================================================
+  // 3. STATIC LIVING ROOM FURNITURE (Inspired directly by Photo 6!)
+  // =========================================================================
+  const FURNITURE = [
+    // Black Upright Piano (top-left wall)
+    { id: 'piano', type: 'piano', x: 52, y: 120, w: 155, h: 355 },
+    // Piano Bench
+    { id: 'bench', type: 'bench', x: 207, y: 205, w: 66, h: 175 },
+    // Left Stair / Armchair edge
+    { id: 'left_chair', type: 'wood_edge', x: 52, y: 585, w: 96, h: 195 },
+    // Bottom-Left White Dehumidifier / Purifier
+    { id: 'purifier', type: 'purifier', x: 52, y: 925, w: 145, h: 222 },
+    // Top-Left Draped Peach Sofa
+    { id: 'sofa_peach', type: 'sofa_peach', x: 325, y: 50, w: 355, h: 155 },
+    // Corner Wooden Shelf w/ Pink Piggy Bank
+    { id: 'corner_shelf', type: 'corner_shelf', x: 688, y: 50, w: 118, h: 125 },
+    // Top-Right Draped Blue & Tan Main Sofa
+    { id: 'sofa_main', type: 'sofa_main', x: 815, y: 50, w: 685, h: 172 },
+    // Right Side Chair / Mat
+    { id: 'sofa_right', type: 'sofa_right', x: 1585, y: 78, w: 162, h: 270 },
+    // CENTERPIECE: Dark Mahogany Carved Coffee Table!
+    { id: 'coffee_table', type: 'coffee_table', x: 685, y: 475, w: 425, h: 258 },
+    // Open Brown Cardboard Box spilling blocks (right side)
+    { id: 'cardboard_box', type: 'cardboard_box', x: 1495, y: 545, w: 225, h: 175 },
+    // Turquoise Mega Bloks Zip Bag (bottom-right)
+    { id: 'megabloks_bag', type: 'megabloks_bag', x: 1335, y: 905, w: 155, h: 112 },
+    // Bottom-Right Patterned Blanket & Plush Teddy Bear
+    { id: 'teddy_bed', type: 'teddy_bed', x: 1535, y: 920, w: 215, h: 225 }
+  ];
+
+  // Racing Circuit Checkpoints (Counter-Clockwise around the Coffee Table!)
+  const CHECKPOINTS = [
+    { x: 1230, y: 930, w: 40, h: 220, angle: 0, label: '彎道 1' },
+    { x: 1295, y: 585, w: 250, h: 40, angle: -Math.PI / 2, label: '積木彎' },
+    { x: 910, y: 345, w: 40, h: 215, angle: Math.PI, label: '沙發直道' },
+    { x: 475, y: 590, w: 280, h: 40, angle: Math.PI / 2, label: '鋼琴彎' },
+    { x: 840, y: 945, w: 40, h: 230, angle: 0, isFinish: true, label: '起終點' }
+  ];
+
+  // Floor directional guide chevrons (subtle translucent tape arrows on wood floor)
+  const TRACK_ARROWS = [
+    { x: 990, y: 950, a: 0 },
+    { x: 1165, y: 915, a: -0.35 },
+    { x: 1285, y: 780, a: -Math.PI / 2 },
+    { x: 1295, y: 465, a: -Math.PI / 2 },
+    { x: 1190, y: 345, a: Math.PI },
+    { x: 915, y: 345, a: Math.PI },
+    { x: 605, y: 350, a: Math.PI },
+    { x: 475, y: 465, a: Math.PI / 2 },
+    { x: 475, y: 745, a: Math.PI / 2 },
+    { x: 595, y: 930, a: 0.2 }
+  ];
+
+  // =========================================================================
+  // 4. RC CAR STATE (Princess Peach Mini Mario Kart RC Car)
+  // =========================================================================
+  const car = {
+    x: 780,
+    y: 945,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    speed: 0,
+    steerAngle: 0,
+    visualSteer: 0,
+    wheelSpin: 0,
+    ponytailSway: 0,
+    ponytailVel: 0,
+    boostFuel: 100,
+    boostActive: false,
+    drifting: false,
+    driftCharge: 0,
+    driftDir: 0,
+    radius: 26,
+    ledPhase: 0,
+    bumpCooldown: 0
+  };
+
+  function resetCarState() {
+    car.x = 760;
+    car.y = 948;
+    car.vx = 0;
+    car.vy = 0;
+    car.angle = 0;
+    car.speed = 0;
+    car.steerAngle = 0;
+    car.visualSteer = 0;
+    car.boostFuel = 100;
+    car.boostActive = false;
+    car.drifting = false;
+    car.driftCharge = 0;
+    car.ponytailSway = 0;
+    car.ponytailVel = 0;
+  }
+
+  // =========================================================================
+  // 5. DYNAMIC BUILDING BLOCKS, PARTICLES, SKID MARKS & COLLECTIBLES
+  // =========================================================================
+  let blocks = [];
+  let particles = [];
+  let skidMarks = [];
+  let collectibles = [];
+
+  const MEGA_COLORS = [
+    { top: '#ef3333', side: '#b81d1d', rim: '#ff6e6e' }, // Red
+    { top: '#226ee0', side: '#154ba1', rim: '#5ca0ff' }, // Royal Blue
+    { top: '#f7c61a', side: '#c99708', rim: '#ffe266' }, // Sunny Yellow
+    { top: '#f57d18', side: '#bf5708', rim: '#ffaa55' }, // Vibrant Orange
+    { top: '#22ad49', side: '#147a31', rim: '#5ce07e' }, // Bright Green
+    { top: '#27a9e1', side: '#167aa8', rim: '#6ad2ff' }  // Sky Blue
+  ];
+
+  function createInitialBlocks() {
+    blocks = [];
+    let idCounter = 1;
+
+    const addMegaBlok = (x, y, cols, rows, colorIdx, angle = 0) => {
+      const c = MEGA_COLORS[colorIdx % MEGA_COLORS.length];
+      const w = cols * 22;
+      const h = rows * 22;
+      blocks.push({
+        id: idCounter++,
+        kind: 'megablok',
+        x, y,
+        vx: 0, vy: 0,
+        angle, va: 0,
+        w, h,
+        cols, rows,
+        radius: Math.hypot(w, h) * 0.43,
+        mass: 0.9 + (cols * rows) * 0.12,
+        height: 16,
+        color: c,
+        knocked: false
+      });
+    };
+
+    const addMegaTower = (x, y, angle = 0) => {
+      blocks.push({
+        id: idCounter++,
+        kind: 'megatower',
+        x, y,
+        vx: 0, vy: 0,
+        angle, va: 0,
+        w: 44, h: 44,
+        radius: 26,
+        mass: 2.5,
+        height: 36,
+        layers: [MEGA_COLORS[0], MEGA_COLORS[1], MEGA_COLORS[4]], // Red-Blue-Green tower from Photo 6!
+        knocked: false
+      });
+    };
+
+    const addRedWheel = (x, y) => {
+      blocks.push({
+        id: idCounter++,
+        kind: 'redwheel',
+        x, y,
+        vx: 0, vy: 0,
+        angle: Math.random() * Math.PI * 2,
+        va: 0,
+        radius: 33,
+        mass: 2.1,
+        height: 18,
+        knocked: false
+      });
+    };
+
+    const addLetterBlock = (x, y, shape, colorKey, angle = 0) => {
+      const palette = {
+        green: { top: '#1da146', side: '#116e2d', rim: '#53db7c' },
+        yellow: { top: '#f5be14', side: '#bd8d06', rim: '#ffdf6b' },
+        blue: { top: '#2466cc', side: '#15448f', rim: '#609eff' },
+        white: { top: '#f0ece4', side: '#bfb8ab', rim: '#ffffff' }
+      }[colorKey];
+      const w = shape === 'H' ? 70 : (shape === 'L' ? 54 : 58);
+      const h = shape === 'H' ? 46 : (shape === 'L' ? 44 : 52);
+      blocks.push({
+        id: idCounter++,
+        kind: 'letterblock',
+        shape, // 'H' | 'A' | 'L'
+        x, y,
+        vx: 0, vy: 0,
+        angle, va: 0,
+        w, h,
+        radius: Math.max(w, h) * 0.44,
+        mass: 3.0,
+        height: 17,
+        color: palette,
+        knocked: false
+      });
+    };
+
+    const addToyBall = (x, y, radius, mainColor, hiColor, isWiffle = false) => {
+      blocks.push({
+        id: idCounter++,
+        kind: 'toyball',
+        x, y,
+        vx: 0, vy: 0,
+        angle: 0, va: 0,
+        radius,
+        mass: 0.42,
+        height: radius,
+        mainColor,
+        hiColor,
+        isWiffle,
+        knocked: false
+      });
+    };
+
+    // --- 1. Iconic Mega Bloks Tower next to the Turquoise Bag (exact spot from Photo 6!) ---
+    addMegaTower(1285, 1020, 0.15);
+    addMegaTower(365, 815, -0.2);
+    addMegaTower(1165, 295, 0.3);
+    addMegaTower(560, 425, 0.1);
+
+    // --- 2. Giant Red & White Wheel Blocks spilling from Cardboard Box (Photo 4!) ---
+    addRedWheel(1395, 595);
+    addRedWheel(1445, 755);
+    addRedWheel(1220, 435);
+    addRedWheel(415, 455);
+
+    // --- 3. Interlocking Green / Yellow / Blue H, A, L Blocks (Photo 4 & Photo 6!) ---
+    addLetterBlock(1365, 445, 'H', 'green', 0.25);
+    addLetterBlock(1175, 675, 'A', 'green', -0.4);
+    addLetterBlock(1360, 795, 'A', 'yellow', 0.6);
+    addLetterBlock(1020, 295, 'H', 'blue', 0.08);
+    addLetterBlock(770, 405, 'L', 'yellow', -0.25);
+    addLetterBlock(615, 795, 'L', 'yellow', 0.45);
+    addLetterBlock(595, 860, 'L', 'white', -0.1);
+    addLetterBlock(360, 620, 'H', 'green', 1.48);
+    addLetterBlock(350, 320, 'A', 'yellow', 0.3);
+    addLetterBlock(1090, 1065, 'H', 'green', -0.15);
+
+    // --- 4. Scattered Mega Bloks Bricks across the hardwood floor (Photo 5!) ---
+    const megaSpots = [
+      [965, 840, 2, 1, 2, 0.3],
+      [1045, 895, 2, 2, 0, -0.2],
+      [1135, 995, 3, 1, 1, 0.4],
+      [1235, 860, 2, 1, 3, 0.8],
+      [1220, 750, 2, 1, 4, -0.35],
+      [1395, 355, 2, 2, 5, 0.2],
+      [1265, 275, 3, 1, 2, -0.12],
+      [880, 265, 2, 1, 0, 0.5],
+      [690, 320, 2, 2, 1, -0.4],
+      [530, 285, 2, 1, 3, 0.15],
+      [330, 495, 2, 1, 4, 0.7],
+      [560, 585, 2, 1, 2, -0.5],
+      [520, 695, 3, 1, 0, 0.22],
+      [335, 965, 2, 2, 1, 0.3],
+      [470, 1055, 2, 1, 3, -0.18],
+      [645, 1065, 2, 1, 4, 0.1],
+      [885, 1085, 2, 2, 5, 0.4],
+      [1190, 540, 2, 1, 2, 0.65],
+      [1485, 435, 2, 1, 0, -0.3]
+    ];
+    for (const [x, y, cols, rows, ci, a] of megaSpots) {
+      addMegaBlok(x, y, cols, rows, ci, a);
+    }
+
+    // --- 5. Playful Toy Balls from the Living Room Photos (Photo 1 & 6!) ---
+    addToyBall(270, 520, 20, '#8ad2f5', '#dff5ff', false); // Light blue ball near piano
+    addToyBall(1510, 395, 16, '#1e82e8', '#7ac0ff', true); // Blue wiffle ball near right sofa
+    addToyBall(1095, 790, 15, '#f287b7', '#ffd1e6', false); // Pink spiky ball near coffee table
+    addToyBall(300, 445, 13, '#f7c61a', '#fff0a6', false); // Little yellow ball
+  }
+
+  // =========================================================================
+  // 6. COLLECTIBLES (Stars / Mini Crowns)
+  // =========================================================================
+  const STAR_SPAWN_POINTS = [
+    { x: 1030, y: 950 }, { x: 1245, y: 820 }, { x: 1295, y: 650 },
+    { x: 1295, y: 455 }, { x: 1120, y: 340 }, { x: 890, y: 345 },
+    { x: 640, y: 345 },  { x: 460, y: 430 },  { x: 460, y: 650 },
+    { x: 465, y: 870 },  { x: 650, y: 960 },  { x: 960, y: 810 },
+    { x: 1410, y: 825 }, { x: 1465, y: 460 }, { x: 325, y: 745 },
+    { x: 335, y: 420 },  { x: 760, y: 1085 }, { x: 1185, y: 1065 }
+  ];
+
+  function spawnCollectiblesForMode() {
+    collectibles = [];
+    if (gameMode === 'race') {
+      // Place 6 boost-refilling stars along the racing line
+      const raceStars = [
+        { x: 1110, y: 945 }, { x: 1290, y: 710 }, { x: 1280, y: 390 },
+        { x: 900, y: 340 },  { x: 470, y: 520 },  { x: 525, y: 925 }
+      ];
+      raceStars.forEach((p, idx) => {
+        collectibles.push({
+          x: p.x, y: p.y,
+          active: true,
+          respawn: 0,
+          isCrown: idx % 3 === 0,
+          phase: idx * 0.9
+        });
+      });
+    } else if (gameMode === 'stars') {
+      // Spawn 5 simultaneous stars across the living room
+      const shuffled = [...STAR_SPAWN_POINTS].sort(() => Math.random() - 0.5);
+      for (let i = 0; i < 6; i++) {
+        collectibles.push({
+          x: shuffled[i].x,
+          y: shuffled[i].y,
+          active: true,
+          respawn: 0,
+          isCrown: i === 0,
+          phase: i * 1.1
+        });
+      }
+    }
+  }
+
+  function relocateStar(col) {
+    // Pick a spawn point far from the car and other active stars
+    let best = STAR_SPAWN_POINTS[0];
+    let bestScore = -1;
+    for (const pt of STAR_SPAWN_POINTS) {
+      const distCar = Math.hypot(pt.x - car.x, pt.y - car.y);
+      if (distCar < 280) continue;
+      let minOther = 9999;
+      for (const other of collectibles) {
+        if (other !== col && other.active) {
+          minOther = Math.min(minOther, Math.hypot(pt.x - other.x, pt.y - other.y));
+        }
+      }
+      const score = Math.min(distCar, 700) + Math.min(minOther, 500) + Math.random() * 140;
+      if (score > bestScore) {
+        bestScore = score;
+        best = pt;
+      }
+    }
+    col.x = best.x;
+    col.y = best.y;
+    col.isCrown = Math.random() < 0.28;
+    col.active = true;
+  }
+
+  // =========================================================================
+  // 7. PARTICLES & VISUAL FEEDBACK
+  // =========================================================================
+  function spawnParticles(x, y, count, opts = {}) {
+    for (let i = 0; i < count; i++) {
+      const a = opts.angle !== undefined
+        ? opts.angle + (Math.random() - 0.5) * (opts.spread || 1.0)
+        : Math.random() * Math.PI * 2;
+      const spd = (opts.minSpd || 40) + Math.random() * ((opts.maxSpd || 180) - (opts.minSpd || 40));
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: (opts.minLife || 0.25) + Math.random() * ((opts.maxLife || 0.55) - (opts.minLife || 0.25)),
+        maxLife: opts.maxLife || 0.55,
+        size: (opts.minSize || 3) + Math.random() * ((opts.maxSize || 7) - (opts.minSize || 3)),
+        color: opts.colors ? opts.colors[Math.floor(Math.random() * opts.colors.length)] : (opts.color || '#ffd666'),
+        shrink: opts.shrink !== false
+      });
+    }
+  }
+
+  let bannerTimeout = null;
+  function showBanner(text, colorClass = 'text-amber-200') {
+    const el = document.getElementById('center-banner');
+    const inner = document.getElementById('center-banner-inner');
+    inner.className = `toast-pop glass-panel rounded-full px-5 py-2 text-sm sm:text-base font-extrabold tracking-wide border border-amber-300/40 whitespace-nowrap ${colorClass}`;
+    inner.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => {
+      el.classList.add('hidden');
+    }, 1500);
+  }
+
+  // =========================================================================
+  // 8. PRE-RENDERED WARM HARDWOOD LIVING ROOM FLOOR (Cached Offscreen)
+  // =========================================================================
+  function buildFloorCache() {
+    floorCanvas = document.createElement('canvas');
+    floorCanvas.width = WORLD_W;
+    floorCanvas.height = WORLD_H;
+    const fctx = floorCanvas.getContext('2d');
+
+    // Warm rich chestnut/mahogany hardwood base (from Photo 6!)
+    fctx.fillStyle = '#6f341b';
+    fctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Draw horizontal/vertical polished wooden planks (vertical planks like Photo 6!)
+    const plankW = 68;
+    const tones = ['#74381e', '#693018', '#7d3e23', '#632c15', '#783b20', '#6d331a'];
+
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    for (let px = WALL; px < WORLD_W - WALL; px += plankW) {
+      let py = WALL - Math.floor(rand() * 180);
+      while (py < WORLD_H - WALL) {
+        const plankH = 220 + Math.floor(rand() * 200);
+        const tone = tones[Math.floor(rand() * tones.length)];
+        fctx.fillStyle = tone;
+        fctx.fillRect(px, py, plankW, plankH);
+
+        // Subtle longitudinal wood grain lines
+        fctx.strokeStyle = 'rgba(35, 12, 4, 0.14)';
+        fctx.lineWidth = 1;
+        for (let g = 0; g < 4; g++) {
+          const gx = px + 8 + rand() * (plankW - 16);
+          fctx.beginPath();
+          fctx.moveTo(gx, py);
+          fctx.bezierCurveTo(
+            gx + (rand() - 0.5) * 8, py + plankH * 0.33,
+            gx + (rand() - 0.5) * 8, py + plankH * 0.66,
+            gx + (rand() - 0.5) * 4, py + plankH
+          );
+          fctx.stroke();
+        }
+
+        // Subtle warm highlight reflection
+        fctx.fillStyle = 'rgba(255, 200, 145, 0.035)';
+        fctx.fillRect(px + 2, py + 2, plankW * 0.35, plankH - 4);
+
+        // Plank seam lines
+        fctx.strokeStyle = 'rgba(28, 10, 4, 0.38)';
+        fctx.lineWidth = 1.5;
+        fctx.strokeRect(px, py, plankW, plankH);
+
+        py += plankH;
+      }
+    }
+
+    // Warm living-room ceiling light sheen in the center-left
+    const sheen = fctx.createRadialGradient(860, 620, 80, 860, 620, 820);
+    sheen.addColorStop(0, 'rgba(255, 226, 184, 0.14)');
+    sheen.addColorStop(0.55, 'rgba(255, 200, 140, 0.04)');
+    sheen.addColorStop(1, 'rgba(20, 6, 2, 0.24)');
+    fctx.fillStyle = sheen;
+    fctx.fillRect(WALL, WALL, WORLD_W - WALL * 2, WORLD_H - WALL * 2);
+
+    // Cream living room walls + white baseboards
+    fctx.fillStyle = '#efe7d6';
+    fctx.fillRect(0, 0, WORLD_W, WALL);
+    fctx.fillRect(0, WORLD_H - WALL, WORLD_W, WALL);
+    fctx.fillRect(0, 0, WALL, WORLD_H);
+    fctx.fillRect(WORLD_W - WALL, 0, WALL, WORLD_H);
+
+    // Baseboard trim
+    fctx.strokeStyle = '#ffffff';
+    fctx.lineWidth = 6;
+    fctx.strokeRect(WALL - 3, WALL - 3, WORLD_W - (WALL - 3) * 2, WORLD_H - (WALL - 3) * 2);
+    fctx.strokeStyle = 'rgba(40, 18, 8, 0.45)';
+    fctx.lineWidth = 2;
+    fctx.strokeRect(WALL, WALL, WORLD_W - WALL * 2, WORLD_H - WALL * 2);
+
+    // Tiny authentic wall decor on top wall (red diamond 春 sticker & frame edge from Photo 6!)
+    fctx.save();
+    fctx.translate(770, 22);
+    fctx.rotate(Math.PI / 4);
+    fctx.fillStyle = '#d62828';
+    fctx.fillRect(-10, -10, 20, 20);
+    fctx.strokeStyle = '#f5c542';
+    fctx.lineWidth = 1.5;
+    fctx.strokeRect(-8, -8, 16, 16);
+    fctx.restore();
+
+    // Framed picture edge on top-right wall
+    fctx.fillStyle = '#3e332c';
+    fctx.fillRect(1040, 8, 220, 16);
+    fctx.fillStyle = '#99b88c';
+    fctx.fillRect(1046, 11, 208, 10);
+
+    // Subtle white rug/mat strip under right sofa edge (seen in Photo 4 & 6)
+    fctx.fillStyle = '#e7e4dc';
+    fctx.fillRect(1545, 365, 195, 125);
+    fctx.strokeStyle = 'rgba(120, 115, 105, 0.35)';
+    fctx.lineWidth = 1;
+    for (let rx = 1555; rx < 1735; rx += 12) {
+      fctx.beginPath();
+      fctx.moveTo(rx, 365);
+      fctx.lineTo(rx, 490);
+      fctx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 9. PHYSICS UPDATE (RC Car + Furniture Collisions + Block-to-Block Physics)
+  // =========================================================================
+  function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
+
+  function updatePhysics(dt) {
+    car.ledPhase += dt * 4.5;
+    if (car.bumpCooldown > 0) car.bumpCooldown -= dt;
+
+    // --- Car Controls (Keyboard / Classic Pad / 360° MMO Joystick) ---
+    let throttle = 0;
+    let steerInput = 0;
+    let usingJoystick = false;
+    let joySharpTurn = false;
+    if (gameState === 'playing') {
+      if (joy.active && joy.mag > 0.12 && !keys.down) {
+        usingJoystick = true;
+        // Shortest signed angle difference from car heading to joystick direction
+        const angleDiff = Math.atan2(Math.sin(joy.angle - car.angle), Math.cos(joy.angle - car.angle));
+        steerInput = clamp(angleDiff / 0.58, -1, 1);
+        joySharpTurn = Math.abs(angleDiff) > 1.75;
+        throttle = joySharpTurn ? clamp(joy.mag * 0.65, 0.28, 0.7) : clamp(joy.mag * 1.15, 0.25, 1.0);
+      } else {
+        if (keys.up) throttle += 1;
+        if (keys.down) throttle -= 1;
+        if (keys.left) steerInput -= 1;
+        if (keys.right) steerInput += 1;
+      }
+    }
+
+    // Turbo boost activation
+    const wantsBoost = gameState === 'playing' && keys.boost && car.boostFuel > 4 && (throttle >= 0);
+    if (wantsBoost && !car.boostActive) {
+      AudioEngine.playBoost();
+    }
+    car.boostActive = wantsBoost;
+    if (car.boostActive) {
+      car.boostFuel = Math.max(0, car.boostFuel - 36 * dt);
+      throttle = 1.38;
+    } else {
+      // Passive gentle recharge + faster when drifting
+      car.boostFuel = Math.min(100, car.boostFuel + (car.drifting ? 22 : 7) * dt);
+    }
+
+    // Forward/Right unit vectors
+    const cosA = Math.cos(car.angle);
+    const sinA = Math.sin(car.angle);
+    const forwardSpeed = car.vx * cosA + car.vy * sinA;
+    const lateralSpeed = -car.vx * sinA + car.vy * cosA;
+
+    // Drift state
+    const canDrift = gameState === 'playing' && keys.drift && Math.abs(forwardSpeed) > 190 && Math.abs(steerInput) > 0.1;
+    if (canDrift) {
+      if (!car.drifting) {
+        car.drifting = true;
+        car.driftDir = steerInput;
+        car.driftCharge = 0;
+      }
+      car.driftCharge = Math.min(2.2, car.driftCharge + dt);
+    } else {
+      // Release mini-turbo if drifted long enough!
+      if (car.drifting && car.driftCharge > 0.65) {
+        const kick = car.driftCharge > 1.4 ? 260 : 175;
+        car.vx += cosA * kick;
+        car.vy += sinA * kick;
+        car.boostFuel = Math.min(100, car.boostFuel + 24);
+        AudioEngine.playBoost();
+        spawnParticles(car.x - cosA * 32, car.y - sinA * 32, 14, {
+          angle: car.angle + Math.PI,
+          spread: 0.7,
+          minSpd: 90,
+          maxSpd: 260,
+          colors: ['#ff8bc4', '#ffe14d', '#4ef2ff']
+        });
+        showBanner(car.driftCharge > 1.4 ? '🔥 超級甩尾噴射！' : '⚡ 甩尾小加速！', 'text-pink-200');
+      }
+      car.drifting = false;
+      car.driftCharge = 0;
+    }
+
+    // Acceleration & Braking
+    const maxAccel = car.boostActive ? 1120 : 760;
+    const revAccel = 510;
+    let newForward = forwardSpeed;
+    if (throttle > 0) {
+      newForward += throttle * maxAccel * dt;
+    } else if (throttle < 0) {
+      if (forwardSpeed > 40) {
+        newForward += throttle * 980 * dt; // Crisp braking
+      } else {
+        newForward += throttle * revAccel * dt;
+      }
+    } else {
+      // Natural hardwood floor coasting friction
+      newForward *= Math.pow(0.18, dt);
+      if (Math.abs(newForward) < 4) newForward = 0;
+    }
+
+    const maxSpeed = car.boostActive ? 680 : 495;
+    newForward = clamp(newForward, -220, maxSpeed);
+
+    // Steering responsiveness (nimble like a mini RC car, extra crisp for MMO 360° stick!)
+    car.visualSteer += (steerInput * 0.44 - car.visualSteer) * Math.min(1, dt * 14);
+    const speedFactor = usingJoystick
+      ? clamp(Math.abs(newForward) / 95, 0.55, 1.0)
+      : clamp(Math.abs(newForward) / 140, 0.2, 1.0);
+    const baseTurn = car.drifting ? 3.55 : (usingJoystick ? (joySharpTurn ? 4.4 : 3.65) : 2.95);
+    const turnRate = baseTurn * speedFactor;
+    if (Math.abs(newForward) > 8 || Math.abs(throttle) > 0.05) {
+      const dirSign = (usingJoystick || newForward >= -5) ? 1 : -1;
+      car.angle += steerInput * turnRate * dirSign * dt;
+    }
+
+    // Lateral grip (lower grip during drift for sweet Mario-Kart slides!)
+    const lateralGrip = car.drifting ? 2.4 : 8.8;
+    const newLateral = lateralSpeed * Math.exp(-lateralGrip * dt);
+
+    // Reconstruct velocity in world space
+    const c2 = Math.cos(car.angle);
+    const s2 = Math.sin(car.angle);
+    car.vx = c2 * newForward - s2 * newLateral;
+    car.vy = s2 * newForward + c2 * newLateral;
+
+    car.x += car.vx * dt;
+    car.y += car.vy * dt;
+    car.speed = Math.hypot(car.vx, car.vy);
+    car.wheelSpin += newForward * dt * 0.09;
+
+    // Princess Peach animated ponytail spring physics!
+    const targetSway = clamp(-steerInput * 0.55 - (newLateral / 350), -0.85, 0.85);
+    const springF = (targetSway - car.ponytailSway) * 58 - car.ponytailVel * 8.5;
+    car.ponytailVel += springF * dt;
+    car.ponytailSway += car.ponytailVel * dt;
+
+    // Tire skid marks & drift/exhaust particles
+    if ((car.drifting || Math.abs(newLateral) > 125) && car.speed > 150) {
+      const rearX = car.x - c2 * 22;
+      const rearY = car.y - s2 * 22;
+      const sideX = -s2 * 17;
+      const sideY = c2 * 17;
+      skidMarks.push({ x: rearX + sideX, y: rearY + sideY, life: 1.0 });
+      skidMarks.push({ x: rearX - sideX, y: rearY - sideY, life: 1.0 });
+      if (skidMarks.length > 260) skidMarks.splice(0, 2);
+
+      // Drift sparks from rear wheels!
+      if (Math.random() < 0.65) {
+        const sparkCols = car.driftCharge > 1.4
+          ? ['#ff55b8', '#ffe14d', '#4ef2ff']
+          : (car.driftCharge > 0.65 ? ['#ffae2b', '#fff07a'] : ['#70d6ff', '#ffffff']);
+        spawnParticles(rearX + (Math.random() < 0.5 ? sideX : -sideX), rearY + (Math.random() < 0.5 ? sideY : -sideY), 1, {
+          angle: car.angle + Math.PI,
+          spread: 0.9,
+          minSpd: 50,
+          maxSpd: 140,
+          minLife: 0.14,
+          maxLife: 0.28,
+          minSize: 2.5,
+          maxSize: 5,
+          colors: sparkCols
+        });
+      }
+    }
+
+    // Exhaust flames when boosting or soft puff when accelerating
+    if (car.boostActive) {
+      const exX = car.x - c2 * 35;
+      const exY = car.y - s2 * 35;
+      spawnParticles(exX - s2 * 10, exY + c2 * 10, 1, {
+        angle: car.angle + Math.PI, spread: 0.35, minSpd: 90, maxSpd: 210,
+        minLife: 0.12, maxLife: 0.24, minSize: 4, maxSize: 8,
+        colors: ['#ff8800', '#ffe44d', '#4df0ff']
+      });
+      spawnParticles(exX + s2 * 10, exY - c2 * 10, 1, {
+        angle: car.angle + Math.PI, spread: 0.35, minSpd: 90, maxSpd: 210,
+        minLife: 0.12, maxLife: 0.24, minSize: 4, maxSize: 8,
+        colors: ['#ff8800', '#ffe44d', '#4df0ff']
+      });
+    }
+
+    // --- Car vs Room Walls ---
+    resolveCircleWall(car, 0.35, true);
+
+    // --- Car vs Furniture ---
+    for (const f of FURNITURE) {
+      resolveCircleRect(car, f, 0.38, true);
+    }
+
+    // --- Car vs Dynamic Building Blocks ---
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const b = blocks[i];
+      const dx = b.x - car.x;
+      const dy = b.y - car.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = car.radius + b.radius;
+
+      if (dist < minDist && dist > 0.001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+
+        // Check if slamming a Mega Bloks Tower at high speed -> SMASH IT!
+        const impactSpeed = Math.hypot(car.vx - b.vx, car.vy - b.vy);
+        if (b.kind === 'megatower' && (impactSpeed > 280 || car.boostActive)) {
+          smashTower(i, nx, ny, impactSpeed);
+          continue;
+        }
+
+        const carMass = 2.6;
+        const totalMass = carMass + b.mass;
+
+        // Positional separation
+        car.x -= nx * overlap * (b.mass / totalMass);
+        car.y -= ny * overlap * (b.mass / totalMass);
+        b.x += nx * overlap * (carMass / totalMass);
+        b.y += ny * overlap * (carMass / totalMass);
+
+        // Relative velocity along normal
+        const rvx = b.vx - car.vx;
+        const rvy = b.vy - car.vy;
+        const velAlongNormal = rvx * nx + rvy * ny;
+
+        if (velAlongNormal < 0) {
+          const restitution = b.kind === 'toyball' ? 0.85 : (b.kind === 'redwheel' ? 0.58 : 0.48);
+          const j = -(1 + restitution) * velAlongNormal / (1 / carMass + 1 / b.mass);
+
+          car.vx -= (j / carMass) * nx * 0.65;
+          car.vy -= (j / carMass) * ny * 0.65;
+          b.vx += (j / b.mass) * nx * 1.18;
+          b.vy += (j / b.mass) * ny * 1.18;
+
+          // Spin the block realistically!
+          const tangentSpin = (-ny * car.vx + nx * car.vy) * 0.015;
+          b.va += tangentSpin + (Math.random() - 0.5) * 4.5;
+
+          if (Math.abs(velAlongNormal) > 55) {
+            if (!b.knocked) {
+              b.knocked = true;
+              totalKnocks++;
+            }
+            const pitch = b.kind === 'toyball' ? 1.5 : (b.kind === 'redwheel' ? 0.72 : 1.05);
+            AudioEngine.playClack(Math.min(1, Math.abs(velAlongNormal) / 360), pitch);
+            cam.shake = Math.min(8, cam.shake + Math.abs(velAlongNormal) * 0.012);
+            spawnParticles(car.x + nx * car.radius, car.y + ny * car.radius, 5, {
+              minSpd: 45, maxSpd: 140, minLife: 0.16, maxLife: 0.34,
+              colors: ['#ffffff', '#ffe680', '#ff9ecd']
+            });
+          }
+        }
+      }
+    }
+
+    // --- Update Dynamic Blocks & Block-Block / Block-Wall / Block-Furniture ---
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.angle += b.va * dt;
+
+      const linDrag = b.kind === 'toyball' ? 0.42 : (b.kind === 'redwheel' ? 0.14 : 0.06);
+      b.vx *= Math.pow(linDrag, dt);
+      b.vy *= Math.pow(linDrag, dt);
+      b.va *= Math.pow(0.08, dt);
+
+      if (Math.abs(b.vx) < 2) b.vx = 0;
+      if (Math.abs(b.vy) < 2) b.vy = 0;
+      if (Math.abs(b.va) < 0.03) b.va = 0;
+
+      resolveCircleWall(b, b.kind === 'toyball' ? 0.8 : 0.4, false);
+      for (const f of FURNITURE) {
+        resolveCircleRect(b, f, b.kind === 'toyball' ? 0.78 : 0.35, false);
+      }
+    }
+
+    // Block vs Block collisions
+    for (let i = 0; i < blocks.length; i++) {
+      for (let j = i + 1; j < blocks.length; j++) {
+        const a = blocks[i];
+        const b = blocks[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const minDist = a.radius + b.radius;
+        if (Math.abs(dx) > minDist || Math.abs(dy) > minDist) continue;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+          const tot = a.mass + b.mass;
+          a.x -= nx * overlap * (b.mass / tot);
+          a.y -= ny * overlap * (b.mass / tot);
+          b.x += nx * overlap * (a.mass / tot);
+          b.y += ny * overlap * (a.mass / tot);
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn < 0) {
+            const imp = -(1 + 0.45) * vn / (1 / a.mass + 1 / b.mass);
+            a.vx -= (imp / a.mass) * nx;
+            a.vy -= (imp / a.mass) * ny;
+            b.vx += (imp / b.mass) * nx;
+            b.vy += (imp / b.mass) * ny;
+            if (Math.abs(vn) > 75) {
+              AudioEngine.playClack(Math.min(0.6, Math.abs(vn) / 400), 1.25);
+            }
+          }
+        }
+      }
+    }
+
+    // --- Update Particles & Skid Marks ---
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(0.22, dt);
+      p.vy *= Math.pow(0.22, dt);
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = skidMarks.length - 1; i >= 0; i--) {
+      skidMarks[i].life -= dt * 0.25;
+      if (skidMarks[i].life <= 0) skidMarks.splice(i, 1);
+    }
+
+    // --- Game Mode Logic ---
+    if (gameState === 'playing') {
+      updateGameModeLogic(dt);
+    }
+
+    // Update sound
+    AudioEngine.updateMotor(car.speed / 495, car.boostActive, car.drifting);
+
+    // Camera update
+    cam.shake = Math.max(0, cam.shake - dt * 22);
+    const leadX = car.x + car.vx * 0.22;
+    const leadY = car.y + car.vy * 0.22;
+    cam.x += (leadX - cam.x) * Math.min(1, dt * 6.5);
+    cam.y += (leadY - cam.y) * Math.min(1, dt * 6.5);
+    const targetZoom = 1.12 - clamp(car.speed / 1900, 0, 0.2);
+    cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 3.5);
+  }
+
+  function smashTower(idx, nx, ny, impactSpeed) {
+    const t = blocks[idx];
+    blocks.splice(idx, 1);
+    totalKnocks += 3;
+    AudioEngine.playTowerSmash();
+    cam.shake = 10;
+    showBanner('💥 撞垮積木塔！+3', 'text-amber-300');
+
+    // Burst into 3 individual Mega Bloks bricks!
+    t.layers.forEach((col, k) => {
+      const spreadA = Math.atan2(ny, nx) + (k - 1) * 0.65;
+      const spd = Math.max(220, impactSpeed * 0.78) + k * 45;
+      blocks.push({
+        id: Date.now() + k + Math.random(),
+        kind: 'megablok',
+        x: t.x + Math.cos(spreadA) * 14,
+        y: t.y + Math.sin(spreadA) * 14,
+        vx: Math.cos(spreadA) * spd,
+        vy: Math.sin(spreadA) * spd,
+        angle: t.angle + k * 0.5,
+        va: (Math.random() - 0.5) * 14,
+        w: 44, h: 22,
+        cols: 2, rows: 1,
+        radius: 21,
+        mass: 0.95,
+        height: 16,
+        color: col,
+        knocked: true
+      });
+    });
+
+    spawnParticles(t.x, t.y, 20, {
+      minSpd: 90, maxSpd: 310, minLife: 0.28, maxLife: 0.65,
+      minSize: 4, maxSize: 9,
+      colors: ['#ef3333', '#226ee0', '#22ad49', '#ffe14d']
+    });
+  }
+
+  function resolveCircleWall(ent, bounce, isCar) {
+    let hit = false;
+    if (ent.x - ent.radius < WALL) {
+      ent.x = WALL + ent.radius;
+      if (ent.vx < 0) { ent.vx = -ent.vx * bounce; hit = true; }
+    } else if (ent.x + ent.radius > WORLD_W - WALL) {
+      ent.x = WORLD_W - WALL - ent.radius;
+      if (ent.vx > 0) { ent.vx = -ent.vx * bounce; hit = true; }
+    }
+    if (ent.y - ent.radius < WALL) {
+      ent.y = WALL + ent.radius;
+      if (ent.vy < 0) { ent.vy = -ent.vy * bounce; hit = true; }
+    } else if (ent.y + ent.radius > WORLD_H - WALL) {
+      ent.y = WORLD_H - WALL - ent.radius;
+      if (ent.vy > 0) { ent.vy = -ent.vy * bounce; hit = true; }
+    }
+    if (hit && isCar && car.bumpCooldown <= 0 && car.speed > 90) {
+      AudioEngine.playClack(0.5, 0.7);
+      car.bumpCooldown = 0.16;
+    }
+  }
+
+  function resolveCircleRect(ent, r, bounce, isCar) {
+    const cx = clamp(ent.x, r.x, r.x + r.w);
+    const cy = clamp(ent.y, r.y, r.y + r.h);
+    const dx = ent.x - cx;
+    const dy = ent.y - cy;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < ent.radius * ent.radius) {
+      let dist = Math.sqrt(distSq);
+      let nx, ny;
+      if (dist < 0.001) {
+        // Inside rect fallback
+        const dl = ent.x - r.x;
+        const dr = r.x + r.w - ent.x;
+        const dt = ent.y - r.y;
+        const db = r.y + r.h - ent.y;
+        const m = Math.min(dl, dr, dt, db);
+        if (m === dl) { nx = -1; ny = 0; }
+        else if (m === dr) { nx = 1; ny = 0; }
+        else if (m === dt) { nx = 0; ny = -1; }
+        else { nx = 0; ny = 1; }
+        dist = 0;
+      } else {
+        nx = dx / dist;
+        ny = dy / dist;
+      }
+
+      const overlap = ent.radius - dist;
+      ent.x += nx * overlap;
+      ent.y += ny * overlap;
+
+      const vn = ent.vx * nx + ent.vy * ny;
+      if (vn < 0) {
+        ent.vx -= (1 + bounce) * vn * nx;
+        ent.vy -= (1 + bounce) * vn * ny;
+        if (isCar && car.bumpCooldown <= 0 && Math.abs(vn) > 85) {
+          AudioEngine.playClack(Math.min(0.8, Math.abs(vn) / 360), 0.65);
+          cam.shake = Math.min(6, cam.shake + Math.abs(vn) * 0.01);
+          car.bumpCooldown = 0.16;
+        }
+      }
+    }
+  }
+
+  function updateGameModeLogic(dt) {
+    // Collectibles check
+    for (const c of collectibles) {
+      c.phase += dt * 4;
+      if (!c.active) {
+        if (c.respawn > 0) {
+          c.respawn -= dt;
+          if (c.respawn <= 0) c.active = true;
+        }
+        continue;
+      }
+      if (Math.hypot(car.x - c.x, car.y - c.y) < car.radius + 24) {
+        car.boostFuel = Math.min(100, car.boostFuel + (c.isCrown ? 45 : 28));
+        spawnParticles(c.x, c.y, 16, {
+          minSpd: 60, maxSpd: 210, minLife: 0.25, maxLife: 0.55,
+          colors: ['#ffe14d', '#ff8bc4', '#ffffff', '#6beeff']
+        });
+
+        if (gameMode === 'stars') {
+          starsCombo++;
+          starsComboTimer = 4.2;
+          const pts = (c.isCrown ? 3 : 1) * Math.min(3, 1 + Math.floor((starsCombo - 1) / 3));
+          starsScore += pts;
+          AudioEngine.playChime(starsCombo);
+          if (c.isCrown) {
+            showBanner(`👑 皇冠獎勵！+${pts} 分 (x${starsCombo} 連擊)`, 'text-amber-300');
+          } else if (starsCombo >= 3 && starsCombo % 3 === 0) {
+            showBanner(`⭐ ${starsCombo} 連擊！+${pts}`, 'text-pink-200');
+          }
+          relocateStar(c);
+        } else {
+          c.active = false;
+          c.respawn = 9.0;
+          AudioEngine.playChime(2);
+        }
+      }
+    }
+
+    if (gameMode === 'race') {
+      modeTimer += dt;
+      // Check active checkpoint
+      const cp = CHECKPOINTS[nextCheckpoint];
+      if (
+        car.x > cp.x - cp.w * 0.5 - 22 &&
+        car.x < cp.x + cp.w * 0.5 + 22 &&
+        car.y > cp.y - cp.h * 0.5 - 22 &&
+        car.y < cp.y + cp.h * 0.5 + 22
+      ) {
+        nextCheckpoint++;
+        if (nextCheckpoint >= CHECKPOINTS.length) {
+          nextCheckpoint = 0;
+          if (currentLap >= TOTAL_LAPS) {
+            finishGame();
+          } else {
+            currentLap++;
+            AudioEngine.playFanfare();
+            showBanner(currentLap === TOTAL_LAPS ? '🔥 最後一圈！衝刺！' : `🏁 第 ${currentLap} / ${TOTAL_LAPS} 圈！`, 'text-amber-300');
+          }
+        } else {
+          AudioEngine.playChime(nextCheckpoint);
+        }
+      }
+    } else if (gameMode === 'stars') {
+      modeTimer -= dt;
+      if (starsComboTimer > 0) {
+        starsComboTimer -= dt;
+        if (starsComboTimer <= 0) starsCombo = 0;
+      }
+      if (modeTimer <= 0) {
+        modeTimer = 0;
+        finishGame();
+      }
+    } else {
+      modeTimer += dt;
+    }
+  }
+
+  // =========================================================================
+  // 10. RENDERING — LIVING ROOM FURNITURE, 2.5D BLOCKS & PRINCESS PEACH RC CAR
+  // =========================================================================
+  function roundRectPath(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  function drawTrackGuides() {
+    if (gameMode !== 'race') return;
+
+    // Subtle painted tape arrows on hardwood floor
+    for (const arr of TRACK_ARROWS) {
+      ctx.save();
+      ctx.translate(arr.x, arr.y);
+      ctx.rotate(arr.a);
+      ctx.fillStyle = 'rgba(255, 236, 200, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-10, -16);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-10, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Checkered Start/Finish Line Strip
+    const fin = CHECKPOINTS[CHECKPOINTS.length - 1];
+    ctx.save();
+    ctx.translate(fin.x, fin.y);
+    const sq = 16;
+    const rows = Math.floor(fin.h / sq);
+    const cols = 2;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(28,20,18,0.82)';
+        ctx.fillRect(-sq + c * sq, -fin.h / 2 + r * sq, sq, sq);
+      }
+    }
+    ctx.strokeStyle = '#ff7ab8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-sq - 2, -fin.h / 2 - 2, sq * 2 + 4, fin.h + 4);
+    ctx.restore();
+
+    // Glowing Next Checkpoint Gate
+    const cp = CHECKPOINTS[nextCheckpoint];
+    const pulse = 0.55 + Math.sin(performance.now() * 0.007) * 0.25;
+    ctx.save();
+    ctx.translate(cp.x, cp.y);
+    ctx.fillStyle = cp.isFinish
+      ? `rgba(255, 122, 184, ${0.22 * pulse})`
+      : `rgba(255, 214, 70, ${0.22 * pulse})`;
+    ctx.strokeStyle = cp.isFinish
+      ? `rgba(255, 160, 210, ${0.85 * pulse})`
+      : `rgba(255, 226, 95, ${0.85 * pulse})`;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.fillRect(-cp.w / 2, -cp.h / 2, cp.w, cp.h);
+    ctx.strokeRect(-cp.w / 2, -cp.h / 2, cp.w, cp.h);
+    ctx.setLineDash([]);
+
+    // Floating directional chevron inside gate
+    ctx.rotate(cp.angle);
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.88 * pulse})`;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-10, -14);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-10, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFurniture() {
+    for (const f of FURNITURE) {
+      ctx.save();
+      // Soft ambient contact shadow
+      ctx.fillStyle = 'rgba(15, 5, 2, 0.38)';
+      roundRectPath(ctx, f.x + 10, f.y + 12, f.w, f.h, 12);
+      ctx.fill();
+
+      if (f.type === 'piano') {
+        // Glossy Black Upright Piano (Photo 6 left!)
+        const grad = ctx.createLinearGradient(f.x, f.y, f.x + f.w, f.y);
+        grad.addColorStop(0, '#131317');
+        grad.addColorStop(0.55, '#25252d');
+        grad.addColorStop(1, '#101014');
+        ctx.fillStyle = grad;
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 6);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // White piano keys along right edge
+        ctx.fillStyle = '#f8f8f5';
+        ctx.fillRect(f.x + f.w - 30, f.y + 38, 24, f.h - 76);
+        ctx.fillStyle = '#18181c';
+        for (let ky = f.y + 48; ky < f.y + f.h - 48; ky += 16) {
+          if (Math.floor((ky - f.y) / 16) % 7 !== 3) {
+            ctx.fillRect(f.x + f.w - 30, ky, 14, 8);
+          }
+        }
+        // Yellow & white toy block tower sitting on the piano (from Photo 6!)
+        ctx.fillStyle = '#e52b2b';
+        ctx.fillRect(f.x + 76, f.y + 135, 36, 78);
+        ctx.fillStyle = '#f7c61a';
+        ctx.fillRect(f.x + 80, f.y + 140, 28, 68);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(f.x + 86, f.y + 146, 16, 16);
+        ctx.fillRect(f.x + 86, f.y + 174, 16, 16);
+        // Sheet music papers on top-left
+        ctx.fillStyle = '#f3ead8';
+        ctx.fillRect(f.x + 16, f.y + 24, 52, 72);
+        ctx.fillStyle = '#e0d3be';
+        ctx.fillRect(f.x + 22, f.y + 104, 46, 62);
+      } else if (f.type === 'bench') {
+        ctx.fillStyle = '#1b191f';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 8);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Cushion stitch
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.strokeRect(f.x + 10, f.y + 12, f.w - 20, f.h - 24);
+      } else if (f.type === 'coffee_table') {
+        // Classic Dark Mahogany Carved Chinese Coffee Table (Photo 6 center!)
+        const tGrad = ctx.createLinearGradient(f.x, f.y, f.x + f.w, f.y + f.h);
+        tGrad.addColorStop(0, '#36201b');
+        tGrad.addColorStop(0.5, '#281612');
+        tGrad.addColorStop(1, '#1d0f0d');
+        ctx.fillStyle = tGrad;
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 24);
+        ctx.fill();
+
+        // Carved inner border & glass reflection
+        ctx.strokeStyle = '#57362e';
+        ctx.lineWidth = 4;
+        roundRectPath(ctx, f.x + 10, f.y + 10, f.w - 20, f.h - 20, 18);
+        ctx.stroke();
+
+        // Glossy tabletop glass highlight
+        const glassGrad = ctx.createLinearGradient(f.x + 20, f.y + 20, f.x + f.w - 40, f.y + f.h - 40);
+        glassGrad.addColorStop(0, 'rgba(255, 240, 225, 0.14)');
+        glassGrad.addColorStop(0.4, 'rgba(255, 240, 225, 0.03)');
+        glassGrad.addColorStop(1, 'rgba(0, 0, 0, 0.15)');
+        ctx.fillStyle = glassGrad;
+        roundRectPath(ctx, f.x + 16, f.y + 16, f.w - 32, f.h - 32, 14);
+        ctx.fill();
+
+        // Tabletop clutter inspired by Photo 6:
+        // Red cookie tin box
+        ctx.fillStyle = '#cf2a34';
+        roundRectPath(ctx, f.x + 135, f.y + 38, 86, 62, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#ff9aa2';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // Yellow storybook / album
+        ctx.save();
+        ctx.translate(f.x + 265, f.y + 150);
+        ctx.rotate(0.18);
+        ctx.fillStyle = '#f2c138';
+        ctx.fillRect(-52, -36, 104, 72);
+        ctx.fillStyle = '#fff5d6';
+        ctx.fillRect(-44, -28, 42, 56);
+        ctx.restore();
+        // Little white tissue pack & orange mini toy car
+        ctx.fillStyle = '#f5f2eb';
+        roundRectPath(ctx, f.x + 275, f.y + 62, 68, 42, 8);
+        ctx.fill();
+        ctx.fillStyle = '#f57c16';
+        roundRectPath(ctx, f.x + 74, f.y + 148, 44, 28, 6);
+        ctx.fill();
+        // Label watermark subtly on corner
+        ctx.fillStyle = 'rgba(255,235,215,0.22)';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('客廳大茶几', f.x + 24, f.y + f.h - 22);
+      } else if (f.type === 'sofa_peach') {
+        // Peach-draped cozy loveseat (Photo 6 top-left)
+        ctx.fillStyle = '#e5b899';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 20);
+        ctx.fill();
+        ctx.fillStyle = '#d4a180';
+        roundRectPath(ctx, f.x + 12, f.y + 12, f.w - 24, 52, 14);
+        ctx.fill();
+        // Dark navy cushion + beige pillow
+        ctx.fillStyle = '#38384d';
+        roundRectPath(ctx, f.x + 56, f.y + 24, 92, 74, 14);
+        ctx.fill();
+        ctx.fillStyle = '#e8dfd1';
+        roundRectPath(ctx, f.x + 178, f.y + 58, 105, 62, 16);
+        ctx.fill();
+      } else if (f.type === 'corner_shelf') {
+        ctx.fillStyle = '#5c3824';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 8);
+        ctx.fill();
+        // Cute Pink Piggy Bank (from Photo 6!)
+        ctx.fillStyle = '#f7bac8';
+        ctx.beginPath();
+        ctx.ellipse(f.x + 76, f.y + 64, 24, 18, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f08aa3';
+        ctx.beginPath();
+        ctx.arc(f.x + 96, f.y + 62, 7, 0, Math.PI * 2);
+        ctx.fill();
+        // Dried pampas vase
+        ctx.fillStyle = '#c9a679';
+        ctx.beginPath();
+        ctx.arc(f.x + 30, f.y + 42, 16, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.type === 'sofa_main') {
+        // Denim-blue sofa with khaki throw blanket & owl pillow (Photo 6 top-right!)
+        ctx.fillStyle = '#47617d';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 22);
+        ctx.fill();
+        // Khaki/tan draped cover across seats
+        ctx.fillStyle = '#bfa074';
+        roundRectPath(ctx, f.x + 58, f.y + 14, f.w - 92, f.h - 28, 18);
+        ctx.fill();
+        // White folded playmat resting on sofa
+        ctx.fillStyle = '#f0ede4';
+        roundRectPath(ctx, f.x + 115, f.y + 72, 230, 82, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#d2cdc0';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Light-blue round balance disc (from Photo 6!)
+        ctx.fillStyle = '#8fa9cc';
+        ctx.beginPath();
+        ctx.arc(f.x + 485, f.y + 92, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6f8bb0';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Cute dark-blue owl pillow on top-right
+        ctx.fillStyle = '#2c3a4f';
+        roundRectPath(ctx, f.x + 565, f.y + 20, 92, 78, 14);
+        ctx.fill();
+        // Two little owls on pillow
+        ctx.fillStyle = '#d98c5f';
+        ctx.beginPath(); ctx.arc(f.x + 595, f.y + 58, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7bb0a6';
+        ctx.beginPath(); ctx.arc(f.x + 628, f.y + 58, 13, 0, Math.PI * 2); ctx.fill();
+      } else if (f.type === 'sofa_right') {
+        ctx.fillStyle = '#465e78';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 18);
+        ctx.fill();
+        ctx.fillStyle = '#d8cbb8';
+        roundRectPath(ctx, f.x + 18, f.y + 24, f.w - 36, f.h - 48, 12);
+        ctx.fill();
+      } else if (f.type === 'cardboard_box') {
+        // Open Brown Cardboard Box with Red Wheels & Blocks inside (Photo 4!)
+        // Open left/bottom flaps
+        ctx.fillStyle = '#b98b5b';
+        ctx.fillRect(f.x - 32, f.y + 12, 34, f.h - 24);
+        ctx.fillRect(f.x + 16, f.y + f.h - 2, f.w - 32, 32);
+        // Box interior
+        ctx.fillStyle = '#8f653b';
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+        ctx.strokeStyle = '#d4a978';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(f.x + 3, f.y + 3, f.w - 6, f.h - 6);
+        // Decorative blocks inside the box (from Photo 4!)
+        ctx.fillStyle = '#2466cc';
+        ctx.fillRect(f.x + 26, f.y + 18, 95, 22);
+        ctx.fillStyle = '#1da146';
+        ctx.fillRect(f.x + 20, f.y + 52, 34, 86);
+        ctx.fillStyle = '#f5be14';
+        ctx.fillRect(f.x + 148, f.y + 92, 48, 42);
+        // Two giant red-and-white wheel blocks sitting inside the box!
+        drawRedWheelGraphic(ctx, f.x + 115, f.y + 68, 28);
+        drawRedWheelGraphic(ctx, f.x + 98, f.y + 124, 28);
+      } else if (f.type === 'megabloks_bag') {
+        // Bright Turquoise Mega Bloks Zip Bag (Photo 5 & 6!)
+        ctx.save();
+        ctx.translate(f.x + f.w / 2, f.y + f.h / 2);
+        ctx.rotate(-0.18);
+        ctx.fillStyle = '#2fc4c1';
+        roundRectPath(ctx, -f.w / 2, -f.h / 2, f.w, f.h, 24);
+        ctx.fill();
+        ctx.strokeStyle = '#79eae7';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        // Open interior slit with colorful Mega Bloks peeking out!
+        ctx.fillStyle = '#e8f5f5';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, f.w * 0.37, f.h * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Mini blocks inside bag
+        const insideCols = ['#ef3333', '#226ee0', '#f7c61a', '#f57d18', '#22ad49'];
+        insideCols.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(-38 + i * 16, -12 + (i % 2) * 8, 16, 16);
+        });
+        // Turquoise fabric handles
+        ctx.strokeStyle = '#189694';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-22, -f.h / 2 + 6);
+        ctx.lineTo(-22, -16);
+        ctx.moveTo(22, f.h / 2 - 6);
+        ctx.lineTo(22, 16);
+        ctx.stroke();
+        ctx.restore();
+      } else if (f.type === 'teddy_bed') {
+        // Patterned navy blanket + Cute Beige Teddy Bear (Photo 6 bottom-right!)
+        ctx.fillStyle = '#334054';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 24);
+        ctx.fill();
+        // Subtle diamond textile pattern
+        ctx.strokeStyle = 'rgba(220, 232, 248, 0.18)';
+        ctx.lineWidth = 1.5;
+        for (let px = f.x + 20; px < f.x + f.w - 10; px += 28) {
+          for (let py = f.y + 20; py < f.y + f.h - 10; py += 28) {
+            ctx.strokeRect(px, py, 14, 14);
+          }
+        }
+        // Plush Beige Teddy Bear!
+        ctx.save();
+        ctx.translate(f.x + 88, f.y + 84);
+        ctx.rotate(-0.4);
+        ctx.fillStyle = '#d9c29c';
+        // Legs & arms
+        ctx.beginPath(); ctx.ellipse(-20, 26, 12, 18, 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(20, 26, 12, 18, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-28, -4, 11, 16, 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(28, -4, 11, 16, -0.8, 0, Math.PI * 2); ctx.fill();
+        // Torso & head
+        ctx.beginPath(); ctx.ellipse(0, 8, 22, 26, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -24, 18, 0, Math.PI * 2); ctx.fill();
+        // Ears
+        ctx.beginPath(); ctx.arc(-14, -37, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(14, -37, 7, 0, Math.PI * 2); ctx.fill();
+        // Eyes & nose
+        ctx.fillStyle = '#2d1e14';
+        ctx.beginPath(); ctx.arc(-6, -26, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(6, -26, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -21, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (f.type === 'purifier') {
+        // White Air Purifier / Dehumidifier (Photo 6 bottom-left!)
+        ctx.fillStyle = '#eceff2';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 24);
+        ctx.fill();
+        ctx.strokeStyle = '#cfd5dc';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Dark vent louver
+        ctx.fillStyle = '#2c3138';
+        roundRectPath(ctx, f.x + 28, f.y + 34, f.w - 56, 46, 10);
+        ctx.fill();
+        // Tiny green power LED
+        ctx.fillStyle = '#36e38c';
+        ctx.beginPath();
+        ctx.arc(f.x + f.w - 30, f.y + f.h - 32, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.type === 'wood_edge') {
+        ctx.fillStyle = '#472515';
+        roundRectPath(ctx, f.x, f.y, f.w, f.h, 12);
+        ctx.fill();
+        ctx.fillStyle = '#e5dac8';
+        roundRectPath(ctx, f.x + 16, f.y + 18, f.w - 32, f.h - 36, 8);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawRedWheelGraphic(c, cx, cy, r) {
+    c.save();
+    c.translate(cx, cy);
+    // White outer rim
+    c.fillStyle = '#f4f4f6';
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fill();
+    // Chunky glossy red gear/wheel body
+    c.fillStyle = '#d91e2a';
+    c.beginPath();
+    c.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+    c.fill();
+    // Radial molded ridges (just like Photo 4!)
+    c.strokeStyle = '#a3121c';
+    c.lineWidth = 2.5;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42);
+      c.lineTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86);
+      c.stroke();
+    }
+    // White circular hub ring
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+    c.fill();
+    // Hollow square center socket
+    c.fillStyle = '#5c4c45';
+    const sq = r * 0.44;
+    c.fillRect(-sq / 2, -sq / 2, sq, sq);
+    c.restore();
+  }
+
+  function drawBlocks() {
+    for (const b of blocks) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Floor drop shadow (offset down-right for 2.5D height!)
+      ctx.save();
+      ctx.translate(6, 8);
+      ctx.rotate(b.angle);
+      ctx.fillStyle = 'rgba(18, 6, 2, 0.36)';
+      if (b.kind === 'redwheel' || b.kind === 'toyball') {
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        roundRectPath(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 6);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (b.kind === 'megablok') {
+        // 3D Extruded lower side wall
+        ctx.save();
+        ctx.rotate(b.angle);
+        ctx.fillStyle = b.color.side;
+        roundRectPath(ctx, -b.w / 2, -b.h / 2 + 5, b.w, b.h, 5);
+        ctx.fill();
+
+        // Top glossy face
+        ctx.fillStyle = b.color.top;
+        roundRectPath(ctx, -b.w / 2, -b.h / 2, b.w, b.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = b.color.rim;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Raised cylindrical Mega Bloks studs!
+        const cellW = b.w / b.cols;
+        const cellH = b.h / b.rows;
+        for (let cx = 0; cx < b.cols; cx++) {
+          for (let cy = 0; cy < b.rows; cy++) {
+            const sx = -b.w / 2 + (cx + 0.5) * cellW;
+            const sy = -b.h / 2 + (cy + 0.5) * cellH;
+            ctx.fillStyle = b.color.side;
+            ctx.beginPath();
+            ctx.arc(sx, sy + 2.2, 6.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = b.color.top;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.38)';
+            ctx.beginPath();
+            ctx.arc(sx - 1.8, sy - 1.8, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      } else if (b.kind === 'megatower') {
+        // Stacked 3-layer Mega Bloks Tower (Red -> Blue -> Green!)
+        b.layers.forEach((col, layerIdx) => {
+          const lift = layerIdx * 7;
+          ctx.save();
+          ctx.translate(-lift * 0.4, -lift);
+          ctx.rotate(b.angle + layerIdx * 0.04);
+          const sz = 44 - layerIdx * 3;
+          ctx.fillStyle = col.side;
+          roundRectPath(ctx, -sz / 2, -sz / 2 + 6, sz, sz, 6);
+          ctx.fill();
+          ctx.fillStyle = col.top;
+          roundRectPath(ctx, -sz / 2, -sz / 2, sz, sz, 6);
+          ctx.fill();
+          ctx.strokeStyle = col.rim;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          if (layerIdx === b.layers.length - 1) {
+            // Top 4 studs
+            [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([sx, sy]) => {
+              ctx.fillStyle = col.side;
+              ctx.beginPath(); ctx.arc(sx, sy + 2, 5.2, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = col.top;
+              ctx.beginPath(); ctx.arc(sx, sy, 4.8, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = 'rgba(255,255,255,0.4)';
+              ctx.beginPath(); ctx.arc(sx - 1.5, sy - 1.5, 1.8, 0, Math.PI * 2); ctx.fill();
+            });
+          }
+          ctx.restore();
+        });
+      } else if (b.kind === 'redwheel') {
+        ctx.save();
+        ctx.rotate(b.angle);
+        // 3D base rim
+        ctx.fillStyle = '#cfcfd6';
+        ctx.beginPath();
+        ctx.arc(0, 5, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        drawRedWheelGraphic(ctx, 0, 0, b.radius);
+        ctx.restore();
+      } else if (b.kind === 'letterblock') {
+        ctx.save();
+        ctx.rotate(b.angle);
+        const drawShape = (offsetY, fillStyle, strokeStyle) => {
+          ctx.fillStyle = fillStyle;
+          if (b.shape === 'H') {
+            // Interlocking H / ladder rail block (Photo 4)
+            roundRectPath(ctx, -35, -23 + offsetY, 15, 46, 4); ctx.fill();
+            roundRectPath(ctx, 20, -23 + offsetY, 15, 46, 4); ctx.fill();
+            roundRectPath(ctx, -24, -8 + offsetY, 48, 16, 3); ctx.fill();
+          } else if (b.shape === 'A') {
+            // Big chunky A-shaped block (Photo 4 green/yellow A)
+            roundRectPath(ctx, -26, -24 + offsetY, 52, 16, 8); ctx.fill();
+            roundRectPath(ctx, -26, -16 + offsetY, 15, 42, 4); ctx.fill();
+            roundRectPath(ctx, 11, -16 + offsetY, 15, 42, 4); ctx.fill();
+            roundRectPath(ctx, -18, 2 + offsetY, 36, 13, 3); ctx.fill();
+          } else {
+            // Chunky L-shaped block (Photo 6 yellow/white L blocks)
+            roundRectPath(ctx, -26, -21 + offsetY, 17, 42, 4); ctx.fill();
+            roundRectPath(ctx, -26, 4 + offsetY, 52, 17, 4); ctx.fill();
+          }
+          if (strokeStyle) {
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = 1.5;
+          }
+        };
+        drawShape(6, b.color.side, null);
+        drawShape(0, b.color.top, b.color.rim);
+        ctx.restore();
+      } else if (b.kind === 'toyball') {
+        const bg = ctx.createRadialGradient(-b.radius * 0.3, -b.radius * 0.3, 2, 0, 0, b.radius);
+        bg.addColorStop(0, b.hiColor);
+        bg.addColorStop(0.65, b.mainColor);
+        bg.addColorStop(1, 'rgba(0,0,0,0.45)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        if (b.isWiffle) {
+          ctx.save();
+          ctx.rotate(b.angle);
+          ctx.fillStyle = 'rgba(10, 35, 70, 0.55)';
+          [[-6, -5], [6, -4], [0, 6], [-5, 5], [5, 5]].forEach(([hx, hy]) => {
+            ctx.beginPath(); ctx.arc(hx, hy, 2.5, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawCollectibles() {
+    for (const c of collectibles) {
+      if (!c.active) continue;
+      const bob = Math.sin(c.phase) * 4;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+
+      // Glow aura on hardwood floor
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+      aura.addColorStop(0, c.isCrown ? 'rgba(255, 139, 196, 0.5)' : 'rgba(255, 224, 77, 0.45)');
+      aura.addColorStop(1, 'rgba(255, 224, 77, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(0, bob - 6);
+      if (c.isCrown) {
+        // Golden Princess Crown pickup!
+        ctx.fillStyle = '#ffd52e';
+        ctx.strokeStyle = '#b57b00';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, 10);
+        ctx.lineTo(-16, -7);
+        ctx.lineTo(-6, 1);
+        ctx.lineTo(0, -13);
+        ctx.lineTo(6, 1);
+        ctx.lineTo(16, -7);
+        ctx.lineTo(14, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Red & blue gems
+        ctx.fillStyle = '#e6223a';
+        ctx.beginPath(); ctx.arc(0, 4, 3.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1ea7f0';
+        ctx.beginPath(); ctx.arc(-9, 5, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(9, 5, 2.4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Spinning 5-pointed Super Star
+        ctx.rotate(Math.sin(c.phase * 0.7) * 0.25);
+        ctx.fillStyle = '#ffe13b';
+        ctx.strokeStyle = '#c48900';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 16 : 7.5;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cute star eyes
+        ctx.fillStyle = '#3a2200';
+        ctx.fillRect(-4, -3, 2.2, 5);
+        ctx.fillRect(2, -3, 2.2, 5);
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 11. HAND-CRAFTED PRINCESS PEACH RC CAR (Faithful to Photos 1, 2, 3!)
+  // =========================================================================
+  function drawPeachRCCar(targetCtx, x, y, angle, steer, ponytailSway, boosting, ledPhase, scale = 1) {
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    targetCtx.scale(scale, scale);
+    targetCtx.rotate(angle);
+
+    // 1. Soft floor contact shadow
+    targetCtx.fillStyle = 'rgba(14, 5, 2, 0.42)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(-2, 4, 42, 27, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // 2. FOUR CHUNKY BLACK RUBBER TIRES + BRIGHT YELLOW RIMS (Rear larger than Front!)
+    const drawTire = (tx, ty, len, wid, turnAngle) => {
+      targetCtx.save();
+      targetCtx.translate(tx, ty);
+      targetCtx.rotate(turnAngle);
+      // Yellow hub rim poking cleanly on outer side
+      const rimSide = ty < 0 ? -wid / 2 - 2.2 : wid / 2 - 1.2;
+      targetCtx.fillStyle = '#f5c518';
+      roundRectPath(targetCtx, -len * 0.36, rimSide, len * 0.72, 3.4, 1.5);
+      targetCtx.fill();
+      // Textured black rubber tire
+      targetCtx.fillStyle = '#1f2024';
+      roundRectPath(targetCtx, -len / 2, -wid / 2, len, wid, 4.5);
+      targetCtx.fill();
+      // Tire rubber tread highlights
+      targetCtx.strokeStyle = 'rgba(255,255,255,0.14)';
+      targetCtx.lineWidth = 1.4;
+      for (let gx = -len / 2 + 4; gx < len / 2 - 3; gx += 4.5) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(gx, -wid / 2 + 1.5);
+        targetCtx.lineTo(gx, wid / 2 - 1.5);
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+    };
+
+    // Rear big tires (x = -21, y = ±21)
+    drawTire(-21, -21.5, 22, 13.5, 0);
+    drawTire(-21, 21.5, 22, 13.5, 0);
+    // Front smaller steerable tires (x = +21, y = ±19)
+    drawTire(20, -19.5, 17, 10.5, steer);
+    drawTire(20, 19.5, 17, 10.5, steer);
+
+    // 3. SIDE PODS (Yellow base + White trim + Bright Pink top, from Photos 1 & 2!)
+    const drawSidePod = (signY) => {
+      const py = signY < 0 ? -22.5 : 10.5;
+      // Yellow lower flange
+      targetCtx.fillStyle = '#f5be17';
+      roundRectPath(targetCtx, -10, py - (signY < 0 ? 1.5 : 0), 21, 13.5, 4);
+      targetCtx.fill();
+      // White thin divider
+      targetCtx.fillStyle = '#ffffff';
+      roundRectPath(targetCtx, -9, py + (signY < 0 ? 0.5 : 0.8), 19, 11.2, 3.5);
+      targetCtx.fill();
+      // Pink glossy top cap
+      targetCtx.fillStyle = '#ff92cb';
+      roundRectPath(targetCtx, -8, py + (signY < 0 ? 1.5 : 1.8), 17, 9.2, 3);
+      targetCtx.fill();
+    };
+    drawSidePod(-1);
+    drawSidePod(1);
+
+    // 4. REAR DECK (White rear base + Yellow bumper + Orange center strip + Grey engine block, Photo 3!)
+    targetCtx.fillStyle = '#f5c518'; // Yellow rear bumper
+    roundRectPath(targetCtx, -35, -13, 8, 26, 3);
+    targetCtx.fill();
+    targetCtx.fillStyle = '#ffffff'; // White rear body
+    roundRectPath(targetCtx, -32, -14, 15, 28, 4);
+    targetCtx.fill();
+    // Vertical orange rear light strip (Photo 3!)
+    targetCtx.fillStyle = '#f26a1b';
+    targetCtx.fillRect(-33, -2.5, 6, 5);
+    // Grey engine block with 4 tiny studs (Photo 3!)
+    targetCtx.fillStyle = '#8b9199';
+    roundRectPath(targetCtx, -28, -8.5, 13, 17, 3);
+    targetCtx.fill();
+    targetCtx.fillStyle = '#686e75';
+    [[-24, -4.5], [-24, 4.5], [-19, -4.5], [-19, 4.5]].forEach(([rx, ry]) => {
+      targetCtx.beginPath(); targetCtx.arc(rx, ry, 1.5, 0, Math.PI * 2); targetCtx.fill();
+    });
+
+    // 5. DUAL ANGLED BLACK CONICAL EXHAUST PIPES WITH YELLOW TIPS (Photos 2 & 3!)
+    const drawExhaust = (ey, rot) => {
+      targetCtx.save();
+      targetCtx.translate(-22, ey);
+      targetCtx.rotate(rot);
+      // Black pipe cone
+      targetCtx.fillStyle = '#25262c';
+      targetCtx.beginPath();
+      targetCtx.moveTo(4, -3);
+      targetCtx.lineTo(-14, -5.5);
+      targetCtx.lineTo(-14, 5.5);
+      targetCtx.lineTo(4, 3);
+      targetCtx.closePath();
+      targetCtx.fill();
+      // Yellow exhaust tip rim
+      targetCtx.fillStyle = '#f5c518';
+      targetCtx.beginPath();
+      targetCtx.ellipse(-14, 0, 3.2, 5.5, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.fillStyle = boosting ? '#4df0ff' : '#9c6e00';
+      targetCtx.beginPath();
+      targetCtx.ellipse(-14.5, 0, 1.8, 3.2, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+    };
+    drawExhaust(-10, 0.24);
+    drawExhaust(10, -0.24);
+
+    // 6. FRONT WHITE WING SCOOPS & YELLOW LOWER LIP (Photos 1 & 2!)
+    targetCtx.fillStyle = '#f5c518';
+    targetCtx.beginPath();
+    targetCtx.moveTo(27, -14);
+    targetCtx.quadraticCurveTo(40, 0, 27, 14);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.beginPath();
+    targetCtx.moveTo(19, -18);
+    targetCtx.quadraticCurveTo(37, -15, 36, 0);
+    targetCtx.quadraticCurveTo(37, 15, 19, 18);
+    targetCtx.lineTo(14, 12);
+    targetCtx.lineTo(14, -12);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // 7. DEEP NAVY-INDIGO CENTRAL COCKPIT CHASSIS (Photos 1 & 2!)
+    const chassisGrad = targetCtx.createLinearGradient(-18, -12, 22, 12);
+    chassisGrad.addColorStop(0, '#26214a');
+    chassisGrad.addColorStop(0.5, '#373069');
+    chassisGrad.addColorStop(1, '#231e45');
+    targetCtx.fillStyle = chassisGrad;
+    roundRectPath(targetCtx, -18, -12.5, 39, 25, 7);
+    targetCtx.fill();
+
+    // 8. BRIGHT PINK SLOPED NOSE HOOD + WHITE EMBLEM + GOLD CROWN (Photo 1!)
+    const hoodGrad = targetCtx.createLinearGradient(8, 0, 38, 0);
+    hoodGrad.addColorStop(0, '#ff7ec1');
+    hoodGrad.addColorStop(0.55, '#ff9bd0');
+    hoodGrad.addColorStop(1, '#f46fb4');
+    targetCtx.fillStyle = hoodGrad;
+    targetCtx.beginPath();
+    targetCtx.moveTo(10, -9.5);
+    targetCtx.lineTo(35, -7.2);
+    targetCtx.quadraticCurveTo(39, 0, 35, 7.2);
+    targetCtx.lineTo(10, 9.5);
+    targetCtx.quadraticCurveTo(7, 0, 10, -9.5);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // White circular crown badge on nose hood!
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.beginPath();
+    targetCtx.arc(24.5, 0, 7.2, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Tiny detailed Peach Crown inside the white circle (facing forward!)
+    targetCtx.save();
+    targetCtx.translate(24.5, 0);
+    targetCtx.rotate(Math.PI / 2);
+    targetCtx.fillStyle = '#f5be14';
+    targetCtx.strokeStyle = '#a86e00';
+    targetCtx.lineWidth = 0.7;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-4.5, 3.5);
+    targetCtx.lineTo(-5.2, -2.5);
+    targetCtx.lineTo(-2.0, 0.4);
+    targetCtx.lineTo(0, -4.4);
+    targetCtx.lineTo(2.0, 0.4);
+    targetCtx.lineTo(5.2, -2.5);
+    targetCtx.lineTo(4.5, 3.5);
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.stroke();
+    // Red center gem + 2 blue side gems
+    targetCtx.fillStyle = '#e6223a';
+    targetCtx.beginPath(); targetCtx.arc(0, 1.4, 1.3, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.fillStyle = '#1ca0e8';
+    targetCtx.beginPath(); targetCtx.arc(-3.1, 1.6, 0.95, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(3.1, 1.6, 0.95, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.restore();
+
+    // TINY GLOWING RED POWER LED on the right side of the navy hood (iconic detail from Photo 1!)
+    const ledAlpha = 0.75 + Math.sin(ledPhase) * 0.25;
+    targetCtx.fillStyle = `rgba(255, 60, 40, ${ledAlpha})`;
+    targetCtx.beginPath();
+    targetCtx.arc(14.5, 10.2, 2.2, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = '#ffe5cc';
+    targetCtx.beginPath();
+    targetCtx.arc(14.5, 10.2, 0.9, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // 9. BLACK STEERING WHEEL + PRINCESS PEACH'S WHITE GLOVED ARMS!
+    targetCtx.save();
+    targetCtx.translate(8, 0);
+    targetCtx.rotate(steer * 0.8);
+    targetCtx.strokeStyle = '#18181d';
+    targetCtx.lineWidth = 2.6;
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, 0, 2.4, 6.2, 0, 0, Math.PI * 2);
+    targetCtx.stroke();
+    targetCtx.restore();
+
+    // White gloved arms reaching from Peach's shoulders to steering wheel
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.lineWidth = 3.6;
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.moveTo(-4, -8);
+    targetCtx.quadraticCurveTo(3, -8.5, 7.5, -4.8);
+    targetCtx.moveTo(-4, 8);
+    targetCtx.quadraticCurveTo(3, 8.5, 7.5, 4.8);
+    targetCtx.stroke();
+
+    // 10. PRINCESS PEACH DRIVER (Pink dress + puffed sleeves + blonde hair + crown + swaying ponytail!)
+    // Pink puffed shoulders & bodice
+    targetCtx.fillStyle = '#ff98cf';
+    targetCtx.beginPath(); targetCtx.arc(-5, -8, 5.2, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(-5, 8, 5.2, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.ellipse(-5, 0, 7.5, 8.2, 0, 0, Math.PI * 2); targetCtx.fill();
+    // Blue chest brooch
+    targetCtx.fillStyle = '#2db9f0';
+    targetCtx.beginPath(); targetCtx.arc(1.2, 0, 2.2, 0, Math.PI * 2); targetCtx.fill();
+
+    // Animated Blonde Ponytail with Light-Blue Hair Tie! (Photo 2 & 3!)
+    targetCtx.save();
+    targetCtx.translate(-11.5, 0);
+    targetCtx.rotate(ponytailSway);
+    // Wavy golden ponytail
+    targetCtx.fillStyle = '#f8ca22';
+    targetCtx.beginPath();
+    targetCtx.moveTo(0, -4.2);
+    targetCtx.bezierCurveTo(-7, -7, -14, -4, -18, 0);
+    targetCtx.bezierCurveTo(-14, 5, -7, 7, 0, 4.2);
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.strokeStyle = '#d49d08';
+    targetCtx.lineWidth = 1;
+    targetCtx.stroke();
+    // Light blue hairband
+    targetCtx.strokeStyle = '#4ec4f2';
+    targetCtx.lineWidth = 2.6;
+    targetCtx.beginPath();
+    targetCtx.moveTo(-1.2, -4.4);
+    targetCtx.lineTo(-1.2, 4.4);
+    targetCtx.stroke();
+    targetCtx.restore();
+
+    // Peach's head (warm skin front face peek + golden sculpted blonde hair)
+    targetCtx.fillStyle = '#ffd5b8';
+    targetCtx.beginPath();
+    targetCtx.arc(-3, 0, 8.2, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Blue earrings peeking on sides
+    targetCtx.fillStyle = '#33b5eb';
+    targetCtx.beginPath(); targetCtx.arc(-4, -9.2, 2.0, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(-4, 9.2, 2.0, 0, Math.PI * 2); targetCtx.fill();
+
+    // Blonde hair cap + swept side flares (Photo 1!)
+    targetCtx.fillStyle = '#f9cf28';
+    targetCtx.beginPath();
+    targetCtx.arc(-5, 0, 9.6, 0, Math.PI * 2);
+    targetCtx.fill();
+    // Swept golden side hair wings
+    targetCtx.beginPath();
+    targetCtx.moveTo(-3, -8.5);
+    targetCtx.quadraticCurveTo(-5, -13.5, -10.5, -11);
+    targetCtx.lineTo(-9, -6);
+    targetCtx.closePath();
+    targetCtx.fill();
+    targetCtx.beginPath();
+    targetCtx.moveTo(-3, 8.5);
+    targetCtx.quadraticCurveTo(-5, 13.5, -10.5, 11);
+    targetCtx.lineTo(-9, 6);
+    targetCtx.closePath();
+    targetCtx.fill();
+    // Front bangs
+    targetCtx.beginPath();
+    targetCtx.moveTo(2.5, -6.5);
+    targetCtx.quadraticCurveTo(6.5, 0, 2.5, 6.5);
+    targetCtx.lineTo(-1.5, 0);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // Tiny Gold Crown on top of Peach's head (with red & blue jewels!)
+    targetCtx.fillStyle = '#f5be14';
+    targetCtx.strokeStyle = '#ba8100';
+    targetCtx.lineWidth = 1;
+    targetCtx.beginPath();
+    targetCtx.arc(-5.5, 0, 4.4, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.stroke();
+    targetCtx.fillStyle = '#e6223a';
+    targetCtx.beginPath(); targetCtx.arc(-2.6, 0, 1.3, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.fillStyle = '#22a5e8';
+    targetCtx.beginPath(); targetCtx.arc(-5.5, -2.6, 1.1, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.beginPath(); targetCtx.arc(-5.5, 2.6, 1.1, 0, Math.PI * 2); targetCtx.fill();
+
+    targetCtx.restore();
+  }
+
+  function drawMiniMap() {
+    if (cameraMode === 'room') return;
+    const mw = miniCanvas.width;
+    const mh = miniCanvas.height;
+    const sx = mw / WORLD_W;
+    const sy = mh / WORLD_H;
+
+    miniCtx.clearRect(0, 0, mw, mh);
+    miniCtx.fillStyle = '#5c2b16';
+    miniCtx.fillRect(0, 0, mw, mh);
+
+    // Furniture footprints
+    for (const f of FURNITURE) {
+      miniCtx.fillStyle = f.type === 'coffee_table' ? '#2c1712' : 'rgba(255, 232, 208, 0.28)';
+      miniCtx.fillRect(f.x * sx, f.y * sy, f.w * sx, f.h * sy);
+    }
+
+    // Active blocks
+    miniCtx.fillStyle = 'rgba(255, 210, 80, 0.55)';
+    for (const b of blocks) {
+      miniCtx.fillRect(b.x * sx - 1.5, b.y * sy - 1.5, 3, 3);
+    }
+
+    // Active checkpoint or stars
+    if (gameMode === 'race') {
+      const cp = CHECKPOINTS[nextCheckpoint];
+      miniCtx.fillStyle = '#ffe14d';
+      miniCtx.fillRect((cp.x - cp.w / 2) * sx, (cp.y - cp.h / 2) * sy, Math.max(4, cp.w * sx), Math.max(4, cp.h * sy));
+    } else if (gameMode === 'stars') {
+      miniCtx.fillStyle = '#ffe14d';
+      for (const c of collectibles) {
+        if (!c.active) continue;
+        miniCtx.beginPath();
+        miniCtx.arc(c.x * sx, c.y * sy, 3.2, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+    }
+
+    // Car dot
+    miniCtx.save();
+    miniCtx.translate(car.x * sx, car.y * sy);
+    miniCtx.rotate(car.angle);
+    miniCtx.fillStyle = '#ff7ab8';
+    miniCtx.beginPath();
+    miniCtx.moveTo(6, 0);
+    miniCtx.lineTo(-4, -3.5);
+    miniCtx.lineTo(-4, 3.5);
+    miniCtx.closePath();
+    miniCtx.fill();
+    miniCtx.strokeStyle = '#ffffff';
+    miniCtx.lineWidth = 1;
+    miniCtx.stroke();
+    miniCtx.restore();
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = canvas.width / dpr;
+    const vh = canvas.height / dpr;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Outer backdrop
+    ctx.fillStyle = '#24130c';
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Camera transform
+    ctx.save();
+    const shakeX = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
+    const shakeY = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake : 0;
+
+    if (cameraMode === 'room') {
+      const fitScale = Math.min((vw - 24) / WORLD_W, (vh - 24) / WORLD_H);
+      ctx.translate(vw / 2 + shakeX, vh / 2 + shakeY);
+      ctx.scale(fitScale, fitScale);
+      ctx.translate(-WORLD_W / 2, -WORLD_H / 2);
+    } else {
+      const baseScale = Math.max(0.68, Math.min(1.18, Math.min(vw / 1100, vh / 720))) * cam.zoom;
+      // Clamp camera cleanly within room edges when viewport is smaller than world
+      const halfW = (vw / 2) / baseScale;
+      const halfH = (vh / 2) / baseScale;
+      const cx = halfW * 2 >= WORLD_W ? WORLD_W / 2 : clamp(cam.x, halfW, WORLD_W - halfW);
+      const cy = halfH * 2 >= WORLD_H ? WORLD_H / 2 : clamp(cam.y, halfH, WORLD_H - halfH);
+
+      ctx.translate(vw / 2 + shakeX, vh / 2 + shakeY);
+      ctx.scale(baseScale, baseScale);
+      ctx.translate(-cx, -cy);
+    }
+
+    // 1. Hardwood floor & walls
+    if (floorCanvas) ctx.drawImage(floorCanvas, 0, 0);
+
+    // 2. Track guides / checkpoints
+    drawTrackGuides();
+
+    // 3. Rubber tire skid marks on wood floor
+    for (const sm of skidMarks) {
+      ctx.fillStyle = `rgba(22, 12, 8, ${sm.life * 0.28})`;
+      ctx.beginPath();
+      ctx.arc(sm.x, sm.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Living room furniture
+    drawFurniture();
+
+    // 5. Dynamic Building Blocks
+    drawBlocks();
+
+    // 6. Stars & Crowns
+    drawCollectibles();
+
+    // 7. Princess Peach RC Car!
+    drawPeachRCCar(ctx, car.x, car.y, car.angle, car.visualSteer, car.ponytailSway, car.boostActive, car.ledPhase, 1.0);
+
+    // 8. Particles (sparks, turbo flames, smash confetti)
+    for (const p of particles) {
+      const alpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      const r = p.shrink ? p.size * alpha : p.size;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(1, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+    ctx.restore();
+
+    // Minimap
+    drawMiniMap();
+  }
+
+  // =========================================================================
+  // 12. HUD SYNC & UI ACTIONS
+  // =========================================================================
+  function formatTime(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const r = s - m * 60;
+    return `${String(m).padStart(2, '0')}:${r < 10 ? '0' : ''}${r.toFixed(1)}`;
+  }
+
+  function updateHUD() {
+    // Speedometer (scaled to playful mini-RC km/h display, 0..42 km/h)
+    const kmh = Math.round((car.speed / 495) * 32);
+    document.getElementById('hud-speed').textContent = kmh;
+    document.getElementById('hud-boost-bar').style.width = `${Math.round(car.boostFuel)}%`;
+
+    const badge = document.getElementById('hud-drift-badge');
+    if (car.boostActive) {
+      badge.textContent = '🔥 渦輪噴射';
+      badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-amber-400 text-amber-950';
+    } else if (car.drifting) {
+      badge.textContent = car.driftCharge > 1.4 ? '🌈 超級甩尾' : '⚡ 甩尾蓄氣';
+      badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-pink-500 text-white';
+    } else {
+      badge.textContent = 'TURBO';
+      badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-200/80';
+    }
+
+    document.getElementById('stat-knocks-val').textContent = totalKnocks;
+
+    if (gameMode === 'race') {
+      document.getElementById('stat-primary-label').textContent = '圈數';
+      document.getElementById('stat-primary-val').textContent = `${currentLap} / ${TOTAL_LAPS}`;
+      document.getElementById('stat-time-label').textContent = '時間';
+      document.getElementById('stat-time-val').textContent = formatTime(modeTimer);
+    } else if (gameMode === 'stars') {
+      document.getElementById('stat-primary-label').textContent = '分數';
+      document.getElementById('stat-primary-val').textContent = `${starsScore} ⭐`;
+      document.getElementById('stat-time-label').textContent = '倒數';
+      document.getElementById('stat-time-val').textContent = `${Math.ceil(modeTimer)}s`;
+    } else {
+      document.getElementById('stat-primary-label').textContent = '模式';
+      document.getElementById('stat-primary-val').textContent = '自由漫遊';
+      document.getElementById('stat-time-label').textContent = '駕駛';
+      document.getElementById('stat-time-val').textContent = formatTime(modeTimer);
+    }
+  }
+
+  function updateModeButtonsUI() {
+    ['race', 'stars', 'free'].forEach(m => {
+      const btn = document.getElementById(`btn-mode-${m}`);
+      if (btn) btn.classList.toggle('active', gameMode === m);
+    });
+  }
+
+  function startMode(mode) {
+    AudioEngine.init();
+    gameMode = mode;
+    gameState = 'playing';
+    totalKnocks = 0;
+    currentLap = 1;
+    nextCheckpoint = 0;
+    starsScore = 0;
+    starsCombo = 0;
+    starsComboTimer = 0;
+    modeTimer = mode === 'stars' ? 60 : 0;
+    particles = [];
+    skidMarks = [];
+
+    resetCarState();
+    createInitialBlocks();
+    spawnCollectiblesForMode();
+    updateModeButtonsUI();
+
+    document.getElementById('start-modal').classList.add('hidden');
+    document.getElementById('result-modal').classList.add('hidden');
+    document.getElementById('result-modal').classList.remove('flex');
+
+    const intro = {
+      race: '🏁 計時賽開始！沿箭頭繞客廳 3 圈！',
+      stars: '⭐ 積木尋寶開始！60 秒收集星星與皇冠！',
+      free: '🎮 自由駕駛！盡情甩尾與撞飛積木塔！'
+    }[mode];
+    showBanner(intro, 'text-amber-200');
+  }
+
+  function finishGame() {
+    gameState = 'finished';
+    AudioEngine.playFanfare();
+
+    const modal = document.getElementById('result-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    if (gameMode === 'race') {
+      const isNewBest = bestRaceTime === 0 || modeTimer < bestRaceTime;
+      if (isNewBest) {
+        bestRaceTime = modeTimer;
+        localStorage.setItem('peach_rc_best_race', bestRaceTime.toFixed(2));
+      }
+      document.getElementById('result-emoji').textContent = isNewBest ? '🏆' : '🏁';
+      document.getElementById('result-title').textContent = isNewBest ? '刷新客廳最快紀錄！' : '完成 3 圈挑戰！';
+      document.getElementById('result-subtitle').textContent = '碧姬公主卡丁車漂亮衝線！';
+      document.getElementById('res-label-1').textContent = '完賽時間';
+      document.getElementById('res-val-1').textContent = formatTime(modeTimer);
+      document.getElementById('res-label-2').textContent = '歷史最佳';
+      document.getElementById('res-val-2').textContent = formatTime(bestRaceTime);
+      document.getElementById('res-val-3').textContent = totalKnocks;
+    } else {
+      const isNewBest = starsScore > bestStarScore;
+      if (isNewBest) {
+        bestStarScore = starsScore;
+        localStorage.setItem('peach_rc_best_stars', String(bestStarScore));
+      }
+      document.getElementById('result-emoji').textContent = isNewBest ? '👑' : '⭐';
+      document.getElementById('result-title').textContent = isNewBest ? '尋寶新高分！' : '時間到！';
+      document.getElementById('result-subtitle').textContent = '客廳積木間的寶藏都被你找出來啦！';
+      document.getElementById('res-label-1').textContent = '獲得分數';
+      document.getElementById('res-val-1').textContent = `${starsScore} 分`;
+      document.getElementById('res-label-2').textContent = '歷史最高';
+      document.getElementById('res-val-2').textContent = `${bestStarScore} 分`;
+      document.getElementById('res-val-3').textContent = totalKnocks;
+    }
+  }
+
+  // Global button callbacks
+  window.pickStartMode = (m) => {
+    selectedStartMode = m;
+    document.querySelectorAll('.mode-card').forEach(el => {
+      el.classList.toggle('selected', el.dataset.mode === m);
+    });
+  };
+  window.beginGameFromModal = () => startMode(selectedStartMode);
+  window.selectAndStartMode = (m) => startMode(m);
+  window.restartCurrentMode = () => startMode(gameMode);
+  window.openStartModal = () => {
+    gameState = 'menu';
+    document.getElementById('result-modal').classList.add('hidden');
+    document.getElementById('result-modal').classList.remove('flex');
+    document.getElementById('start-modal').classList.remove('hidden');
+  };
+  window.resetBlocksOnly = () => {
+    AudioEngine.init();
+    createInitialBlocks();
+    AudioEngine.playChime(1);
+    showBanner('🧱 積木已重新排好！', 'text-emerald-200');
+  };
+  window.resetCarPosition = () => {
+    AudioEngine.init();
+    resetCarState();
+    showBanner('↩️ 遙控車已回到起點', 'text-pink-200');
+  };
+  window.toggleCameraMode = () => {
+    cameraMode = cameraMode === 'follow' ? 'room' : 'follow';
+    document.getElementById('btn-cam').innerHTML = cameraMode === 'follow'
+      ? '🎥<span class="hidden sm:inline"> 跟隨</span>'
+      : '🏠<span class="hidden sm:inline"> 全客廳</span>';
+    document.getElementById('minimap-wrap').style.opacity = cameraMode === 'room' ? '0' : '1';
+  };
+  window.toggleSound = () => {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) AudioEngine.init();
+    document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+  };
+  window.cycleTouchControlMode = () => {
+    const order = ['joystick', 'buttons', 'off'];
+    const idx = order.indexOf(touchControlMode);
+    touchControlMode = order[(idx + 1) % order.length];
+    // Reset active inputs cleanly when switching
+    joy.active = false;
+    joy.mag = 0;
+    keys.up = keys.down = keys.left = keys.right = keys.boost = keys.drift = false;
+    syncTouchPadVisibility();
+    const label = {
+      joystick: '🕹️ 已切換：MMO 360° 虛擬搖桿',
+      buttons: '🎛️ 已切換：經典左右＋油門按鍵',
+      off: '⌨️ 已隱藏觸控介面（鍵盤模式）'
+    }[touchControlMode];
+    showBanner(label, 'text-pink-200');
+  };
+
+  function syncTouchPadVisibility() {
+    const mmoPad = document.getElementById('mmo-controls');
+    const classicPad = document.getElementById('touch-controls');
+    const hudBL = document.getElementById('hud-bottom-left');
+    const mini = document.getElementById('minimap-wrap');
+    const btn = document.getElementById('btn-touch-toggle');
+
+    const isJoy = touchControlMode === 'joystick';
+    const isBtn = touchControlMode === 'buttons';
+    mmoPad.classList.toggle('hidden', !isJoy);
+    classicPad.classList.toggle('hidden', !isBtn);
+    btn.classList.toggle('active', isJoy || isBtn);
+    btn.textContent = isJoy ? '🕹️ 搖桿' : (isBtn ? '🎛️ 按鍵' : '🕹️');
+
+    if (isJoy) {
+      hudBL.style.bottom = '178px';
+      mini.style.bottom = '156px';
+      positionJoyHome();
+    } else if (isBtn) {
+      hudBL.style.bottom = '112px';
+      mini.style.bottom = '136px';
+    } else {
+      hudBL.style.bottom = '12px';
+      mini.style.bottom = '12px';
+    }
+  }
+
+  let positionJoyHome = () => {};
+
+  // =========================================================================
+  // 13. INPUT LISTENERS (Keyboard + MMO 360° Floating Joystick + Classic RC Pad)
+  // =========================================================================
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    if (gameState === 'playing') AudioEngine.init();
+
+    if (code === 'KeyW' || code === 'ArrowUp') keys.up = true;
+    if (code === 'KeyS' || code === 'ArrowDown') keys.down = true;
+    if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
+    if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
+    if (code === 'Space') keys.boost = true;
+    if (code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = true;
+    if (code === 'KeyR' && gameState === 'playing') window.resetCarPosition();
+    if (code === 'KeyC') window.toggleCameraMode();
+    if (code === 'KeyM') window.toggleSound();
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'KeyW' || code === 'ArrowUp') keys.up = false;
+    if (code === 'KeyS' || code === 'ArrowDown') keys.down = false;
+    if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+    if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
+    if (code === 'Space') keys.boost = false;
+    if (code === 'ShiftLeft' || code === 'ShiftRight') keys.drift = false;
+  });
+
+  // MMO-Style 360° Floating Virtual Thumbstick (supports both tap-anywhere-on-left-zone and fixed feel!)
+  (function bindMMOJoystick() {
+    const zone = document.getElementById('mmo-joy-zone');
+    const base = document.getElementById('mmo-joy-base');
+    const knob = document.getElementById('mmo-joy-knob');
+    if (!zone || !base || !knob) return;
+
+    const maxRadius = 46;
+    let activePointerId = null;
+    let originX = 96;
+    let originY = 200;
+
+    positionJoyHome = () => {
+      const rect = zone.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      originX = Math.min(96, rect.width * 0.44);
+      originY = rect.height - 92;
+      base.style.left = `${originX}px`;
+      base.style.top = `${originY}px`;
+      base.style.opacity = '0.82';
+      knob.style.transform = 'translate(-50%, -50%)';
+    };
+
+    const updateStick = (clientX, clientY) => {
+      const rect = zone.getBoundingClientRect();
+      const localX = clientX - rect.left;
+      const localY = clientY - rect.top;
+      const dx = localX - originX;
+      const dy = localY - originY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxRadius);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+
+      knob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
+      joy.active = true;
+      joy.angle = ang;
+      joy.mag = clamped / maxRadius;
+    };
+
+    const releaseStick = () => {
+      activePointerId = null;
+      joy.active = false;
+      joy.mag = 0;
+      base.classList.remove('active');
+      positionJoyHome();
+    };
+
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      if (zone.setPointerCapture) {
+        try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      const rect = zone.getBoundingClientRect();
+      // Floating MMO feel: center the joystick ring right under your thumb (clamped safely inside zone)
+      originX = clamp(e.clientX - rect.left, 72, Math.max(72, rect.width - 72));
+      originY = clamp(e.clientY - rect.top, 72, Math.max(72, rect.height - 72));
+      base.style.left = `${originX}px`;
+      base.style.top = `${originY}px`;
+      base.style.opacity = '1';
+      base.classList.add('active');
+      updateStick(e.clientX, e.clientY);
+    });
+
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      updateStick(e.clientX, e.clientY);
+    });
+
+    zone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === activePointerId) releaseStick();
+    });
+    zone.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === activePointerId) releaseStick();
+    });
+  })();
+
+  // Smooth multi-touch left/right thumb-slide steering pad (Classic RC Mode)!
+  (function bindSteerPad() {
+    const pad = document.getElementById('steer-pad');
+    const leftEl = document.getElementById('rc-left');
+    const rightEl = document.getElementById('rc-right');
+    if (!pad) return;
+    let activePointerId = null;
+
+    const updateSteerFromX = (clientX) => {
+      const rect = pad.getBoundingClientRect();
+      const rel = (clientX - rect.left) / rect.width;
+      const isLeft = rel < 0.5;
+      keys.left = isLeft;
+      keys.right = !isLeft;
+      leftEl.classList.toggle('pressed', isLeft);
+      rightEl.classList.toggle('pressed', !isLeft);
+    };
+
+    const clearSteer = () => {
+      activePointerId = null;
+      keys.left = false;
+      keys.right = false;
+      leftEl.classList.remove('pressed');
+      rightEl.classList.remove('pressed');
+    };
+
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      activePointerId = e.pointerId;
+      if (pad.setPointerCapture) {
+        try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      updateSteerFromX(e.clientX);
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      updateSteerFromX(e.clientX);
+    });
+    pad.addEventListener('pointerup', (e) => {
+      if (e.pointerId === activePointerId) clearSteer();
+    });
+    pad.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === activePointerId) clearSteer();
+    });
+  })();
+
+  function bindTouchButton(id, keyName) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const activeIds = new Set();
+    const down = (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      activeIds.add(e.pointerId);
+      if (el.setPointerCapture) {
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      keys[keyName] = true;
+      el.classList.add('pressed');
+    };
+    const up = (e) => {
+      e.preventDefault();
+      activeIds.delete(e.pointerId);
+      if (activeIds.size === 0) {
+        keys[keyName] = false;
+        el.classList.remove('pressed');
+      }
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+  bindTouchButton('rc-up', 'up');
+  bindTouchButton('rc-down', 'down');
+  bindTouchButton('rc-boost', 'boost');
+  bindTouchButton('rc-drift', 'drift');
+  bindTouchButton('mmo-boost', 'boost');
+  bindTouchButton('mmo-drift', 'drift');
+  bindTouchButton('mmo-down', 'down');
+
+  // Auto-enable MMO 360° Joystick on touch devices or narrow screens (also works via mouse drag when toggled!)
+  if (window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window) || window.innerWidth < 768) {
+    touchControlMode = 'joystick';
+    syncTouchPadVisibility();
+  } else {
+    syncTouchPadVisibility();
+  }
+
+  // Prevent accidental Safari rubber-band scrolling while driving on phone
+  document.addEventListener('touchmove', (e) => {
+    if (gameState === 'playing') e.preventDefault();
+  }, { passive: false });
+
+  // =========================================================================
+  // 14. RESIZE, PREVIEW ICON & MAIN 60FPS LOOP
+  // =========================================================================
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    if (!joy.active) positionJoyHome();
+  }
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+  // Draw crisp Peach RC Car icon inside the Start Modal preview box!
+  function renderStartPreviewCar(t) {
+    const pCanvas = document.getElementById('car-preview-canvas');
+    if (!pCanvas || document.getElementById('start-modal').classList.contains('hidden')) return;
+    const pctx = pCanvas.getContext('2d');
+    pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+    const sway = Math.sin(t * 0.004) * 0.28;
+    const steer = Math.sin(t * 0.0025) * 0.32;
+    drawPeachRCCar(pctx, 48, 48, -Math.PI / 5, steer, sway, false, t * 0.005, 1.05);
+  }
+
+  // Bootstrap
+  buildFloorCache();
+  createInitialBlocks();
+  spawnCollectiblesForMode();
+  resizeCanvas();
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.04, (now - lastTime) / 1000);
+    lastTime = now;
+
+    updatePhysics(dt);
+    render();
+    updateHUD();
+    renderStartPreviewCar(now);
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
