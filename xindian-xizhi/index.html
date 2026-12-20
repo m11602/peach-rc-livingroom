@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>OpenData 3D 實景導航駕駛｜新店長春路15巷4號 → 汐止建成路78號</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5.2.0/dist/maplibre-gl.js';document.head.appendChild(s);"></script>
@@ -334,8 +335,8 @@
           <div class="w-full h-2 rounded-full bg-black/50 overflow-hidden border border-white/15">
             <div id="hud-boost-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-orange-500 transition-[width] duration-75" style="width: 100%"></div>
           </div>
-          <div class="hidden sm:flex justify-between text-[10px] text-slate-300/75">
-            <span>WASD / 方向鍵</span>
+          <div class="hidden sm:flex justify-between gap-2 text-[10px] text-slate-300/75 whitespace-nowrap">
+            <span>WASD 駕駛</span>
             <span>Space 加速 · H 喇叭</span>
           </div>
         </div>
@@ -404,7 +405,7 @@
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/15 border border-sky-400/35 rounded-full px-3 py-1">
-              🗺️ OpenData 3D 實景地圖 · OSM 3D 建物 × 國土測繪 NLSC
+              🗺️ OpenData 3D 實景地圖 · OSM 3D 建物 × 高解析航拍
             </div>
             <div id="opendata-status" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 rounded-full px-2.5 py-0.5">
               📡 載入開放圖資中…
@@ -412,7 +413,7 @@
           </div>
           <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">新店 → 汐止 OpenData 3D 實景駕駛</h1>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            直接串接 <b class="text-sky-300">OpenStreetMap 3D 實測建物與道路網</b> 及 <b class="text-emerald-300">內政部國土測繪中心 NLSC 開放圖資（正射航拍／臺灣通用電子地圖）</b>：<b class="text-emerald-300">長春路15巷4號</b> → 新坡一街 → 中興路 → <b>國道3號（木柵／福德隧道、eTag）</b> → 12K 新台五路 → <b>🐟 魚中魚左轉南興路</b> → 大同路二段 → <b>🏥 汐止國泰醫院</b> → <b class="text-amber-300">建成路78號</b>！
+            直接串接 <b class="text-sky-300">OpenStreetMap 實測道路網（OSRM 981 節點）與 3D 實景建物</b>，並支援 <b class="text-emerald-300">衛星高解析實景航拍疊加 3D 建物</b>：<b class="text-emerald-300">長春路15巷4號</b> → 新坡一街 → 中興路 → <b>國道3號（木柵／福德隧道、eTag）</b> → 12K 新台五路 → <b>🐟 魚中魚左轉南興路</b> → 大同路二段 → <b>🏥 汐止國泰醫院</b> → <b class="text-amber-300">建成路78號</b>！
           </p>
         </div>
 
@@ -446,8 +447,8 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <button id="m-theme-night" class="btn-hud active px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('night')">🌙 夜航 3D</button>
             <button id="m-theme-day" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('day')">🏙️ 實景 3D</button>
-            <button id="m-theme-satellite" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('satellite')">🛰️ 國土航拍</button>
-            <button id="m-theme-emap" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('emap')">🗺️ 通用電子</button>
+            <button id="m-theme-satellite" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('satellite')">🛰️ 衛星航拍</button>
+            <button id="m-theme-emap" class="btn-hud px-2 py-1.5 rounded-xl text-xs" onclick="setTheme('emap')">🗺️ 街道 3D</button>
           </div>
         </div>
 
@@ -727,7 +728,7 @@
       headlights: false
     },
     satellite: {
-      label: '🛰️ 國土航拍',
+      label: '🛰️ 衛星航拍',
       skyTop: '#1d4ed8', skyBot: '#93c5fd',
       mtnFar: '#365314', mtnNear: '#3f6212',
       ground: '#1f2937', groundGrid: 'rgba(255, 255, 255, 0.04)',
@@ -737,7 +738,7 @@
       headlights: false
     },
     emap: {
-      label: '🗺️ 通用電子',
+      label: '🗺️ 街道3D',
       skyTop: '#3b82f6', skyBot: '#e0f2fe',
       mtnFar: '#5b8a72', mtnNear: '#407056',
       ground: '#e2e8f0', groundGrid: 'rgba(15, 23, 42, 0.04)',
@@ -767,18 +768,17 @@
   function buildMapLibreStyle(themeKey) {
     if (themeKey === 'day') return 'https://tiles.openfreemap.org/styles/liberty';
     if (themeKey === 'night') return 'https://tiles.openfreemap.org/styles/dark';
-    // Official Taiwan NLSC 國土測繪中心 OpenData WMTS + OpenFreeMap 3D OSM Buildings!
-    const nlscLayer = themeKey === 'satellite' ? 'PHOTO2' : 'EMAP';
-    const isSat = themeKey === 'satellite';
+    if (themeKey === 'emap') return 'https://tiles.openfreemap.org/styles/bright';
+    // High-resolution CORS-enabled Esri World Imagery aerial photography + OpenFreeMap 3D OSM Buildings + glowing Amap route!
     return {
       version: 8,
       sources: {
-        'nlsc-raster': {
+        'esri-sat': {
           type: 'raster',
-          tiles: [`https://wmts.nlsc.gov.tw/wmts/${nlscLayer}/default/GoogleMapsCompatible/{z}/{y}/{x}`],
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
           tileSize: 256,
           maxzoom: 19,
-          attribution: '© 內政部國土測繪中心 NLSC OpenData'
+          attribution: '© Esri World Imagery · OpenFreeMap / OSM'
         },
         'openmaptiles': {
           type: 'vector',
@@ -786,7 +786,7 @@
         }
       },
       layers: [
-        { id: 'nlsc-base', type: 'raster', source: 'nlsc-raster', paint: { 'raster-opacity': 1, 'raster-brightness-max': isSat ? 0.95 : 1 } },
+        { id: 'esri-sat-base', type: 'raster', source: 'esri-sat', paint: { 'raster-opacity': 1 } },
         {
           id: 'amap-3d-buildings',
           type: 'fill-extrusion',
@@ -794,12 +794,10 @@
           'source-layer': 'building',
           minzoom: 14,
           paint: {
-            'fill-extrusion-color': isSat
-              ? ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#0ea5e9', 30, '#38bdf8', 70, '#7dd3fc']
-              : ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#cbd5e1', 30, '#e2e8f0', 70, '#f8fafc'],
+            'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#0ea5e9', 30, '#38bdf8', 70, '#7dd3fc'],
             'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
             'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-            'fill-extrusion-opacity': isSat ? 0.34 : 0.56
+            'fill-extrusion-opacity': 0.34
           }
         }
       ]
@@ -832,12 +830,14 @@
     openDataStyleLoaded = true;
     try {
       const style = openDataMap.getStyle();
-      const has3D = style && style.layers && style.layers.some(l => l.type === 'fill-extrusion');
-      if (!has3D && style && style.sources && style.sources.openmaptiles) {
+      if (!style) return;
+      const vecSrc = Object.keys(style.sources || {}).find(k => style.sources[k] && style.sources[k].type === 'vector');
+      const has3D = style.layers && style.layers.some(l => l.type === 'fill-extrusion');
+      if (!has3D && vecSrc) {
         const isNight = activeThemeKey === 'night';
         openDataMap.addLayer({
           id: 'amap-3d-buildings',
-          source: 'openmaptiles',
+          source: vecSrc,
           'source-layer': 'building',
           type: 'fill-extrusion',
           minzoom: 14,
@@ -879,21 +879,21 @@
         openDataMap.addLayer({
           id: 'amap-route-glow', type: 'line', source: 'amap-route',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#0ea5e9', 'line-width': 20, 'line-opacity': 0.36, 'line-blur': 7 }
+          paint: { 'line-color': '#0ea5e9', 'line-width': 20, 'line-opacity': 0.38, 'line-blur': 7 }
         }, beforeId);
       }
       if (!openDataMap.getLayer('amap-route-core')) {
         openDataMap.addLayer({
           id: 'amap-route-core', type: 'line', source: 'amap-route',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#38bdf8', 'line-width': 9, 'line-opacity': 0.92 }
+          paint: { 'line-color': '#38bdf8', 'line-width': 9, 'line-opacity': 0.94 }
         }, beforeId);
       }
       if (!openDataMap.getLayer('amap-route-dash')) {
         openDataMap.addLayer({
           id: 'amap-route-dash', type: 'line', source: 'amap-route',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#e0f2fe', 'line-width': 3, 'line-dasharray': [1.8, 2.8], 'line-opacity': 0.92 }
+          paint: { 'line-color': '#e0f2fe', 'line-width': 3, 'line-dasharray': [1.8, 2.8], 'line-opacity': 0.94 }
         }, beforeId);
       }
       if (!openDataMap.getSource('amap-pins')) {
@@ -935,8 +935,13 @@
         attributionControl: true
       });
       useOpenDataMap = true;
-      setOpenDataStatus('✅ OpenFreeMap 3D + 國土測繪 NLSC 就緒', true);
+      setOpenDataStatus('✅ OpenFreeMap 3D + 衛星實景就緒', true);
       openDataMap.on('style.load', () => { applyOpenDataLayers(); });
+      openDataMap.on('styledata', () => {
+        if (openDataMap && (!openDataMap.getLayer('amap-route-core') || !openDataStyleLoaded)) {
+          applyOpenDataLayers();
+        }
+      });
       openDataMap.on('error', () => { /* keep running cleanly even if a tile retries */ });
     } catch (_) {
       useOpenDataMap = false;
@@ -2794,7 +2799,7 @@
     document.getElementById('btn-theme').innerHTML = `${parts[0]}<span class="hidden sm:inline"> ${parts[1] || ''}</span>`;
     if (useOpenDataMap && openDataMap) {
       openDataStyleLoaded = false;
-      try { openDataMap.setStyle(buildMapLibreStyle(k)); } catch (_) {}
+      try { openDataMap.setStyle(buildMapLibreStyle(k), { diff: false }); } catch (_) {}
     }
   };
   window.cycleCameraMode = () => {
