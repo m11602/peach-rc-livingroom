@@ -617,7 +617,7 @@ function pointInRing(x, z, r) {
 const WANTED = new Set(['transportation', 'building', 'water', 'landcover', 'park', 'landuse', 'transportation_name', 'place']);
 let TILE_URL = null;
 
-async function buildTile(z, tx, ty, origin) {
+async function buildTile(z, tx, ty, origin, quality) {
   const u8 = await fetchTile(TILE_URL.replace('{z}', z).replace('{x}', tx).replace('{y}', ty));
   const layers = u8.length ? parseTile(u8, WANTED) : {};
   const WORLD = 40075016.68557849, HALF = WORLD / 2, TS = WORLD / Math.pow(2, z);
@@ -640,7 +640,7 @@ async function buildTile(z, tx, ty, origin) {
   /* ---- Roads ---- */
   const T = layers.transportation;
   const roads = [];
-  const tunnelSegs = [];
+  const tunnelSegs = [], tunnelAxis = [];
   if (T) {
     const E = T.extent;
     for (const f of T.features) {
@@ -678,7 +678,8 @@ async function buildTile(z, tx, ty, origin) {
     }
   }
   const isJ = (nd) => nd && (nd.c >= 3 || (nd.c === 2 && nd.inner >= 1));
-  const bridgeEnds = new Map();
+  const bridgeEnds = new Map(), tunnelEnds = new Map();
+  for (const r of roads) if (r.brunnel === 'tunnel' && r.cfg.rank >= 5) for (const i of [0, r.L.n - 1]) { const kk = key(r.L.x[i], r.L.z[i]); tunnelEnds.set(kk, (tunnelEnds.get(kk) || 0) + 1); }
   for (const r of roads) if (r.brunnel === 'bridge' && r.cfg.rank >= 2) for (const i of [0, r.L.n - 1]) { const kk = key(r.L.x[i], r.L.z[i]); bridgeEnds.set(kk, (bridgeEnds.get(kk) || 0) + 1); }
 
   // elevation profiles first, so every road knows its neighbours' heights
@@ -802,7 +803,7 @@ async function buildTile(z, tx, ty, origin) {
     // barriers on motorways / trunks / bridges
     const needBarrier = (cls === 'motorway' || cls === 'trunk' || r.ramp || H > 1.5) && !tunnel;
     if (needBarrier) {
-      const ivB = (cls === 'motorway' || cls === 'trunk' || r.ramp) ? freeIntervals(L, cutsMark.map(([c, rr]) => [c, Math.max(rr, 18)])) : [[0, L.L]];
+      const ivB = (cls === 'motorway' || cls === 'trunk' || r.ramp) ? freeIntervals(L, cutsMark.map(([c, rr]) => [c, Math.max(rr, r.ramp ? 34 : 18)])) : [[0, L.L]];
       const yb = (d) => yRoad(d) - 0.02, yt = (d) => yRoad(d) + 0.95;
       for (const s of [-1, 1]) {
         const inner = s * (hw + 0.1), outer = s * (hw + 0.55);
@@ -846,51 +847,72 @@ async function buildTile(z, tx, ty, origin) {
     if (tunnel && cfg.rank >= 5) {
       const ww = hw + 1.2, top = (d) => yRoad(d) + 6.4;
       const HILL = 10, FOOT = 22, hillC = hexc('#5b7d43'), hillC2 = hexc('#4a6b37');
-      for (let i = 0; i < L.n - 1; i++) tunnelSegs.push(L.x[i], L.z[i], L.x[i + 1], L.z[i + 1], ww + FOOT);
-      slopeStrip(hillG, L, 0, L.L, -(ww + FOOT), () => 0, -(ww + 1.5), () => HILL, hillC2);
-      slopeStrip(hillG, L, 0, L.L, -(ww + 1.5), () => HILL, ww + 1.5, () => HILL, hillC);
-      slopeStrip(hillG, L, 0, L.L, ww + 1.5, () => HILL, ww + FOOT, () => 0, hillC2);
-      for (let d = 6; d < L.L - 6; d += 9) {
-        const o = (hash2(Math.round(d * 3), Math.round(L.x[0])) * 2 - 1) * (ww + FOOT - 3);
-        const ao = Math.abs(o), hy = ao <= ww + 1.5 ? HILL : HILL * (1 - (ao - ww - 1.5) / (FOOT - 1.5));
-        ptAt(L, d, o, _a); trees.push(_a[0], hy - 0.3, _a[1], 1 + hash2(Math.round(d), 5) * 0.7, 1);
-      }
-      vWall(tunG, L, 0, L.L, -ww, yRoad, top, COL.tunnelWall, true, 0);
-      vWall(tunG, L, 0, L.L, ww, yRoad, top, COL.tunnelWall, false, 0);
-      hStrip(tunG, L, 0, L.L, -ww, ww, top, COL.tunnelCeil, 4, true, 0);
-      for (const s of [-1, 1]) {
-        const o = s * (ww - 0.02);
-        for (const [a, b] of dashes([[0, L.L]], 3.5, 2.5, 0)) vWall(lampG, L, a, b, o, (d) => yRoad(d) + 5.0, (d) => yRoad(d) + 5.35, COL.tunnelLamp, s < 0, 0);
-        const ds = sampleDs(L, 0, L.L, 8);
-        for (let i = 1; i < ds.length; i++) {
-          ptAt(L, ds[i - 1], s * (ww - 0.3), _a); ptAt(L, ds[i], s * (ww - 0.3), _b);
-          bSegs.push(_a[0], _a[1], _b[0], _b[1], -999, 7); // tunnel wall: only blocks cars inside the tunnel
+      for (let i = 0; i < L.n - 1; i++) { tunnelSegs.push(L.x[i], L.z[i], L.x[i + 1], L.z[i + 1], ww + FOOT); tunnelAxis.push(L.x[i], L.z[i], L.x[i + 1], L.z[i + 1], ww, i === 0 && !(r.b0 || (tunnelEnds.get(key(L.x[0], L.z[0])) || 0) > 1) ? 1 : 0, i === L.n - 2 && !(r.b1 || (tunnelEnds.get(key(L.x[L.n - 1], L.z[L.n - 1])) || 0) > 1) ? 1 : 0); }
+      // where a surface road crosses the tunnel line, open the tube (cut-and-cover gap with portals)
+      const crossesAt = (x, z) => {
+        const a = rgrid.get(Math.floor(x / RG) + ',' + Math.floor(z / RG)); if (!a) return false;
+        for (const sg of a) {
+          if (sg[0] === ri || roads[sg[0]].brunnel === 'tunnel') continue;
+          const vx = sg[3] - sg[1], vz = sg[4] - sg[2], l2 = vx * vx + vz * vz;
+          const t = l2 ? Math.max(0, Math.min(1, ((x - sg[1]) * vx + (z - sg[2]) * vz) / l2)) : 0;
+          if (Math.hypot(sg[1] + vx * t - x, sg[2] + vz * t - z) < sg[7] + ww + 3) return true;
         }
-      }
-      // portals at ends whose node is not shared with another tunnel piece (approximation: always)
-      for (const d of [0, L.L]) {
-        const nd = nodes.get(key(ptAt(L, d, 0, _a)[0], _a[1]));
-        if (nd && nd.c >= 2 && d !== 0 && d !== L.L) continue;
-        const y0 = yRoad(d);
-        const fw = ww + 14; ptAt(L, d, 0, _a);
-        let fx = _a[3], fz = -_a[2]; // forward from right normal: right=(-fz,fx) → fwd=(nz,-nx)
-        const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
-        const rx = -fz, rz = fx; const sgn = d === 0 ? -1 : 1;
-        const cx = _a[0], cz = _a[1];
-        const quad = (o0, o1, y1, y2) => {
-          const n0 = [fx * sgn, 0, fz * sgn];
-          const p = [[cx + rx * o0, y1, cz + rz * o0], [cx + rx * o1, y1, cz + rz * o1], [cx + rx * o1, y2, cz + rz * o1], [cx + rx * o0, y2, cz + rz * o0]];
-          const ids = p.map(q => concG.v(q[0], q[1], q[2], n0[0], n0[1], n0[2], 0, 0, COL.portal));
-          // choose winding so the face points outwards (away from tunnel)
-          const ax = p[1][0] - p[0][0], az = p[1][2] - p[0][2];
-          const nyx = az * 1 - 0, nyz = 0 - ax * 1; // (b-a) x (up)
-          const dot = nyx * n0[0] + nyz * n0[2];
-          if (dot < 0) { concG.tri(ids[0], ids[1], ids[2]); concG.tri(ids[0], ids[2], ids[3]); }
-          else { concG.tri(ids[0], ids[2], ids[1]); concG.tri(ids[0], ids[3], ids[2]); }
-        };
-        quad(-fw, -ww, y0 - 0.2, y0 + 10.5);
-        quad(ww, fw, y0 - 0.2, y0 + 10.5);
-        quad(-ww, ww, y0 + 6.4, y0 + 10.5);
+        return false;
+      };
+      const cuts = [];
+      for (let d = 0; d <= L.L; d += 3) { ptAt(L, d, 0, _a); if (crossesAt(_a[0], _a[1])) cuts.push([d, 9]); }
+      const ivT = freeIntervals(L, cuts).filter(([a, b]) => b - a > 12);
+      const endA = r.b0 || (tunnelEnds.get(key(L.x[0], L.z[0])) || 0) > 1;
+      const endB = r.b1 || (tunnelEnds.get(key(L.x[L.n - 1], L.z[L.n - 1])) || 0) > 1;
+      for (const [a, b] of ivT) {
+        const pA = !(a <= 0.01 && endA), pB = !(b >= L.L - 0.01 && endB);
+        const zones = [];
+        if (pA) zones.push([a, Math.min(b, a + 55)]);
+        if (pB) zones.push([Math.max(a, b - 55), b]);
+        for (const [m0, m1] of zones) {
+          slopeStrip(hillG, L, m0, m1, -(ww + FOOT), () => 0, -(ww + 1.5), () => HILL, hillC2);
+          slopeStrip(hillG, L, m0, m1, -(ww + 1.5), () => HILL, ww + 1.5, () => HILL, hillC);
+          slopeStrip(hillG, L, m0, m1, ww + 1.5, () => HILL, ww + FOOT, () => 0, hillC2);
+        }
+        for (const [m0, m1] of zones) for (let d = m0 + 6; d < m1 - 6; d += 9) {
+          const o = (hash2(Math.round(d * 3), Math.round(L.x[0])) * 2 - 1) * (ww + FOOT - 3);
+          const ao = Math.abs(o), hy = ao <= ww + 1.5 ? HILL : HILL * (1 - (ao - ww - 1.5) / (FOOT - 1.5));
+          ptAt(L, d, o, _a); trees.push(_a[0], hy - 0.3, _a[1], 1 + hash2(Math.round(d), 5) * 0.7, 1);
+        }
+        vWall(tunG, L, a, b, -ww, yRoad, top, COL.tunnelWall, true, 0);
+        vWall(tunG, L, a, b, ww, yRoad, top, COL.tunnelWall, false, 0);
+        hStrip(tunG, L, a, b, -ww, ww, top, COL.tunnelCeil, 4, true, 0);
+        for (const s of [-1, 1]) {
+          const o = s * (ww - 0.02);
+          for (const [a2, b2] of dashes([[a, b]], 3.5, 2.5, 0)) vWall(lampG, L, a2, b2, o, (d) => yRoad(d) + 5.0, (d) => yRoad(d) + 5.35, COL.tunnelLamp, s < 0, 0);
+          const ds = sampleDs(L, a, b, 8);
+          for (let i = 1; i < ds.length; i++) {
+            ptAt(L, ds[i - 1], s * (ww - 0.3), _a); ptAt(L, ds[i], s * (ww - 0.3), _b);
+            bSegs.push(_a[0], _a[1], _b[0], _b[1], -999, 7); // tunnel wall: only blocks cars inside the tunnel
+          }
+        }
+        // portals: real tunnel mouths, and both sides of every surface crossing
+        for (const [d, sgn] of [[a, -1], [b, 1]]) {
+          if ((d <= 0.01 && endA) || (d >= L.L - 0.01 && endB)) continue;
+          const y0 = yRoad(d);
+          const fw = ww + 14; ptAt(L, d, 0, _a);
+          let fx = _a[3], fz = -_a[2];
+          const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
+          const rx = -fz, rz = fx;
+          const cx = _a[0], cz = _a[1];
+          const quad = (o0, o1, y1, y2) => {
+            const n0 = [fx * sgn, 0, fz * sgn];
+            const pq = [[cx + rx * o0, y1, cz + rz * o0], [cx + rx * o1, y1, cz + rz * o1], [cx + rx * o1, y2, cz + rz * o1], [cx + rx * o0, y2, cz + rz * o0]];
+            const ids = pq.map(q => concG.v(q[0], q[1], q[2], n0[0], n0[1], n0[2], 0, 0, COL.portal));
+            const ax = pq[1][0] - pq[0][0], az = pq[1][2] - pq[0][2];
+            const dot = az * n0[0] - ax * n0[2];
+            if (dot < 0) { concG.tri(ids[0], ids[1], ids[2]); concG.tri(ids[0], ids[2], ids[3]); }
+            else { concG.tri(ids[0], ids[2], ids[1]); concG.tri(ids[0], ids[3], ids[2]); }
+          };
+          quad(-fw, -ww, y0 - 0.2, y0 + 10.5);
+          quad(ww, fw, y0 - 0.2, y0 + 10.5);
+          quad(-ww, ww, y0 + 6.4, y0 + 10.5);
+        }
       }
     }
     // street lights
@@ -942,7 +964,7 @@ async function buildTile(z, tx, ty, origin) {
       }
     }
   };
-  const blockers = [];
+  const blockers = [], flatPolys = [], woodPolys = [], grassPolys = [];
   let treeBudget = 2600;
   const scatterTrees = (rings, density) => {
     const outer = rings[0]; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
@@ -961,14 +983,16 @@ async function buildTile(z, tx, ty, origin) {
   polys('landcover', (pr, rings) => {
     const c = LAND[pr.class] || LAND[pr.subclass]; if (!c) return;
     flatPoly(landG, rings, 0.012, hexc(c));
-    if (pr.class === 'wood') { scatterTrees(rings, 160); blockers.push(rings); }
+    if (pr.class === 'wood') { scatterTrees(rings, 160); blockers.push(rings); woodPolys.push(rings); }
+    else if (pr.class === 'grass' || pr.class === 'farmland' || pr.class === 'wetland') grassPolys.push(rings);
+    else if (pr.class === 'sand') flatPolys.push(rings);
     else if (pr.class === 'grass' && hash2(Math.round(rings[0][0][0]), Math.round(rings[0][0][1])) < 0.6) scatterTrees(rings, 900);
   });
   const urbanPolys = [];
   polys('landuse', (pr, rings) => { const c = LAND[pr.class]; if (c) flatPoly(landG, rings, 0.008, hexc(c)); if (pr.class === 'residential' || pr.class === 'commercial' || pr.class === 'retail' || pr.class === 'industrial') urbanPolys.push({ rings, cls: pr.class }); });
-  polys('park', (pr, rings) => { flatPoly(landG, rings, 0.016, hexc(LAND.park)); scatterTrees(rings, 420); blockers.push(rings); });
-  polys('landuse', (pr, rings) => { if (pr.class === 'cemetery' || pr.class === 'pitch' || pr.class === 'school' || pr.class === 'stadium' || pr.class === 'railway') blockers.push(rings); });
-  polys('water', (pr, rings) => { if (pr.brunnel === 'tunnel') return; flatPoly(waterG, rings, 0.03, COL.water); blockers.push(rings); });
+  polys('park', (pr, rings) => { flatPoly(landG, rings, 0.016, hexc(LAND.park)); scatterTrees(rings, 420); blockers.push(rings); grassPolys.push(rings); });
+  polys('landuse', (pr, rings) => { if (pr.class === 'cemetery' || pr.class === 'pitch' || pr.class === 'school' || pr.class === 'stadium' || pr.class === 'railway') blockers.push(rings); if (pr.class !== 'quarry') flatPolys.push(rings); });
+  polys('water', (pr, rings) => { if (pr.brunnel === 'tunnel') return; flatPoly(waterG, rings, 0.03, COL.water); blockers.push(rings); flatPolys.push(rings); });
 
   /* ---- Buildings ---- */
   const CH = 4; // chunks per side
@@ -1055,18 +1079,20 @@ async function buildTile(z, tx, ty, origin) {
 
   /* ---- Procedural infill: Taiwanese street frontage where OSM has no buildings ---- */
   const signG = new Geo({ normal: true });
+  let terrainOut = null;
   {
     const RC = 3, RN = Math.ceil((bounds.x1 - bounds.x0) / RC) + 1;
     const occ = new Uint8Array(RN * RN), rx0 = bounds.x0, rz0 = bounds.z0;
-    const markDisc = (x, z, r) => {
+    const flat = new Uint8Array(RN * RN), cover = new Uint8Array(RN * RN);
+    const markDisc = (x, z, r, arr = occ, val = 1) => {
       const cx = (x - rx0) / RC, cz = (z - rz0) / RC, rr = r / RC;
       const x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(RN - 1, Math.ceil(cx + rr));
       const z0 = Math.max(0, Math.floor(cz - rr)), z1 = Math.min(RN - 1, Math.ceil(cz + rr));
       for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-        const dx = ix + 0.5 - cx, dz = iz + 0.5 - cz; if (dx * dx + dz * dz <= rr * rr + 0.15) occ[iz * RN + ix] = 1;
+        const dx = ix + 0.5 - cx, dz = iz + 0.5 - cz; if (dx * dx + dz * dz <= rr * rr + 0.15) arr[iz * RN + ix] = val;
       }
     };
-    const fillPoly = (rings) => {
+    const fillPoly = (rings, arr = occ, val = 1) => {
       let mn = 1e9, mx = -1e9; for (const p of rings[0]) { mn = Math.min(mn, p[1]); mx = Math.max(mx, p[1]); }
       const iz0 = Math.max(0, Math.floor((mn - rz0) / RC)), iz1 = Math.min(RN - 1, Math.ceil((mx - rz0) / RC));
       for (let iz = iz0; iz <= iz1; iz++) {
@@ -1078,7 +1104,7 @@ async function buildTile(z, tx, ty, origin) {
         xs.sort((p, q) => p - q);
         for (let k = 0; k + 1 < xs.length; k += 2) {
           const ix0 = Math.max(0, Math.floor((xs[k] - rx0) / RC) - 1), ix1 = Math.min(RN - 1, Math.floor((xs[k + 1] - rx0) / RC) + 1);
-          for (let ix = ix0; ix <= ix1; ix++) occ[iz * RN + ix] = 1;
+          for (let ix = ix0; ix <= ix1; ix++) arr[iz * RN + ix] = val;
         }
       }
     };
@@ -1175,7 +1201,7 @@ async function buildTile(z, tx, ty, origin) {
               }
               for (let u = 0; u <= 1.0001; u += 0.25) for (let v = 0; v <= 1.0001; v += 0.125) {
                 const px = pts[0][0] + (pts[1][0] - pts[0][0]) * u, pz = pts[0][1] + (pts[1][1] - pts[0][1]) * u;
-                markDisc(px + (pts[3][0] - pts[0][0]) * v, pz + (pts[3][1] - pts[0][1]) * v, 2);
+                markDisc(px + (pts[3][0] - pts[0][0]) * v, pz + (pts[3][1] - pts[0][1]) * v, 2); markDisc(px + (pts[3][0] - pts[0][0]) * v, pz + (pts[3][1] - pts[0][1]) * v, 3, flat);
               }
               budget--; placed++;
             }
@@ -1231,10 +1257,127 @@ async function buildTile(z, tx, ty, origin) {
         }
         for (let u = -0.1; u <= 1.1; u += 0.1) for (let v = -0.15; v <= 1.15; v += 0.15) {
           markDisc(pts[0][0] + (pts[1][0] - pts[0][0]) * u + (pts[3][0] - pts[0][0]) * v, pts[0][1] + (pts[1][1] - pts[0][1]) * u + (pts[3][1] - pts[0][1]) * v, 2.5);
+          markDisc(pts[0][0] + (pts[1][0] - pts[0][0]) * u + (pts[3][0] - pts[0][0]) * v, pts[0][1] + (pts[1][1] - pts[0][1]) * u + (pts[3][1] - pts[0][1]) * v, 3, flat);
         }
         blockBudget--; placed++;
       }
     }
+
+    /* ---- Guessed terrain: hills on forest / empty land, flat wherever people built ---- */
+    for (let s = 0; s < dSegs.length; s += 8) {
+      if (dSegs[s + 7] >= 100) continue;
+      const ax = dSegs[s], az = dSegs[s + 1], bx = dSegs[s + 2], bz = dSegs[s + 3], hw = dSegs[s + 6] + 4;
+      const l = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(l / 2));
+      for (let i = 0; i <= k; i++) markDisc(ax + (bx - ax) * i / k, az + (bz - az) * i / k, hw, flat);
+    }
+    for (const f of osmFoot) fillPoly(f, flat);
+    for (const f of flatPolys) fillPoly(f, flat);
+    for (const up of urbanPolys) fillPoly(up.rings, flat);
+    for (const g of grassPolys) fillPoly(g, cover, 1);
+    for (const g of woodPolys) fillPoly(g, cover, 2);
+    // chamfer distance (in cells) to the nearest flat cell
+    const dist = new Float32Array(RN * RN);
+    const BIG = 1e6;
+    for (let i = 0; i < dist.length; i++) dist[i] = flat[i] ? 0 : BIG;
+    for (let z = 0; z < RN; z++) for (let x = 0; x < RN; x++) {
+      const i = z * RN + x; let d = dist[i]; if (!d) continue;
+      if (x > 0) d = Math.min(d, dist[i - 1] + 1);
+      if (z > 0) { d = Math.min(d, dist[i - RN] + 1); if (x > 0) d = Math.min(d, dist[i - RN - 1] + 1.414); if (x < RN - 1) d = Math.min(d, dist[i - RN + 1] + 1.414); }
+      dist[i] = d;
+    }
+    for (let z = RN - 1; z >= 0; z--) for (let x = RN - 1; x >= 0; x--) {
+      const i = z * RN + x; let d = dist[i]; if (!d) continue;
+      if (x < RN - 1) d = Math.min(d, dist[i + 1] + 1);
+      if (z < RN - 1) { d = Math.min(d, dist[i + RN] + 1); if (x < RN - 1) d = Math.min(d, dist[i + RN + 1] + 1.414); if (x > 0) d = Math.min(d, dist[i + RN - 1] + 1.414); }
+      dist[i] = d;
+    }
+    const TG = quality === 'low' ? 96 : 160, tstep = (bounds.x1 - bounds.x0) / TG, NV = TG + 1;
+    const clampR = tstep * 1.6 + 6;
+    const vnoise = (x, z, sc) => {
+      const fx = x / sc, fz = z / sc, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+      const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+      const sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
+      return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sz;
+    };
+    const fbm = (x, z) => 0.62 * vnoise(x, z, 1300) + 0.28 * (1 - Math.abs(vnoise(x + 371, z - 911, 520) * 2 - 1)) + 0.1 * vnoise(x - 77, z + 53, 180);
+    const TH = new Float32Array(NV * NV), TC = new Uint8Array(NV * NV);
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
+      const x = bounds.x0 + i * tstep, z = bounds.z0 + j * tstep;
+      const ix = Math.min(RN - 1, Math.max(0, Math.floor((x - rx0) / RC))), iz = Math.min(RN - 1, Math.max(0, Math.floor((z - rz0) / RC)));
+      const dm = dist[iz * RN + ix] * RC, c = cover[iz * RN + ix];
+      TC[j * NV + i] = c;
+      if (dm < clampR) continue;
+      const pot = smooth01((dm - clampR) / 150);
+      const amp = c === 2 ? 1 : c === 1 ? 0.3 : 0.75;
+      TH[j * NV + i] = Math.pow(pot, 1.4) * amp * (35 + 210 * fbm(x, z));
+    }
+    // two blur passes for rounded ridges, then keep built-up ground flat
+    const clampMask = new Uint8Array(NV * NV);
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) if (TH[j * NV + i] === 0) clampMask[j * NV + i] = 1;
+    for (let pass = 0; pass < 2; pass++) {
+      const src = TH.slice();
+      for (let j = 1; j < TG; j++) for (let i = 1; i < TG; i++) {
+        const k = j * NV + i; if (clampMask[k]) continue;
+        TH[k] = (src[k] * 4 + src[k - 1] + src[k + 1] + src[k - NV] + src[k + NV]) / 8;
+      }
+    }
+    // mountains sit on top of tunnels: keep at least 16 m of rock over every tube (except where people built)
+    const fp = new Uint8Array(NV * NV);
+    if (tunnelAxis.length) for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
+      const k = j * NV + i;
+      const x = bounds.x0 + i * tstep, z = bounds.z0 + j * tstep;
+      let w = 0;
+      for (let q = 0; q < tunnelAxis.length; q += 7) {
+        const ax = tunnelAxis[q], az = tunnelAxis[q + 1], vx = tunnelAxis[q + 2] - ax, vz = tunnelAxis[q + 3] - az, l2 = vx * vx + vz * vz;
+        let t = l2 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+        if ((tunnelAxis[q + 5] && t < 0) || (tunnelAxis[q + 6] && t > 1)) continue;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(ax + vx * t - x, az + vz * t - z), full = tunnelAxis[q + 4] + tstep * 1.5 + 2;
+        if (d <= full) fp[k] = 1;
+        if (d < full + 30) w = Math.max(w, d <= full ? 1 : 1 - smooth01((d - full) / 30));
+      }
+      if (w > 0 && !clampMask[k]) TH[k] = Math.max(TH[k], 16 * w + TH[k] * (1 - w));
+    }
+    const terrH = (x, z) => {
+      const fx = (x - bounds.x0) / tstep, fz = (z - bounds.z0) / tstep;
+      const i = Math.min(TG - 1, Math.max(0, Math.floor(fx))), j = Math.min(TG - 1, Math.max(0, Math.floor(fz)));
+      const tx = Math.min(1, Math.max(0, fx - i)), tz = Math.min(1, Math.max(0, fz - j));
+      const a = TH[j * NV + i], b = TH[j * NV + i + 1], c = TH[(j + 1) * NV + i], d = TH[(j + 1) * NV + i + 1];
+      return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    };
+    // seat ground-level trees on the hills, then plant the bare slopes
+    for (let t = 0; t < trees.length; t += 5) if (trees[t + 1] < 0.5) trees[t + 1] = Math.max(trees[t + 1], terrH(trees[t], trees[t + 2]) - 0.3);
+    let hillTrees = quality === 'low' ? 1200 : 2600;
+    for (let k = 0; k < hillTrees * 3 && hillTrees > 0; k++) {
+      const x = bounds.x0 + hash2(k * 7 + tx * 13, ty * 5 + 1) * (bounds.x1 - bounds.x0);
+      const z = bounds.z0 + hash2(ty * 11 + 3, k * 5 + tx * 7) * (bounds.z1 - bounds.z0);
+      const h = terrH(x, z); if (h < 4) continue;
+      trees.push(x, h - 0.3, z, 1.1 + hash2(k, 9) * 1.1, hash2(k, 4) < 0.55 ? 1 : 0); hillTrees--;
+    }
+    // mesh with normals and slope-aware colours
+    const tp = new Float32Array(NV * NV * 3), tn = new Float32Array(NV * NV * 3), tcol = new Float32Array(NV * NV * 3);
+    const cWood = hexc('#3d5c2c'), cWood2 = hexc('#55703a'), cGrass = hexc('#6f8f4a'), cBare = hexc('#7e8455'), cRock = hexc('#5e5a4c');
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
+      const k = j * NV + i, h = TH[k];
+      tp[k * 3] = bounds.x0 + i * tstep; tp[k * 3 + 1] = h > 0.05 ? h : -0.12; tp[k * 3 + 2] = bounds.z0 + j * tstep;
+      const hl = TH[j * NV + Math.max(0, i - 1)], hr = TH[j * NV + Math.min(TG, i + 1)], hu = TH[Math.max(0, j - 1) * NV + i], hd = TH[Math.min(TG, j + 1) * NV + i];
+      let nx = (hl - hr), ny = 2 * tstep, nz = (hu - hd); const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      tn[k * 3] = nx; tn[k * 3 + 1] = ny; tn[k * 3 + 2] = nz;
+      const c = TC[k], steep = 1 - ny, hv = hash2(i + tx * 999, j + ty * 999);
+      let col = c === 2 ? (hv < 0.5 ? cWood : cWood2) : c === 1 ? cGrass : (h > 25 ? cWood2 : cBare);
+      if (steep > 0.45) col = cRock;
+      tcol[k * 3] = col[0]; tcol[k * 3 + 1] = col[1]; tcol[k * 3 + 2] = col[2];
+    }
+    const NI = TG * TG * 6, ti = NV * NV > 65535 ? new Uint32Array(NI) : new Uint16Array(NI);
+    let q = 0;
+    for (let j = 0; j < TG; j++) for (let i = 0; i < TG; i++) {
+      const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1;
+      // never let ground sit inside a tunnel tube
+      const bad = (v) => fp[v] && TH[v] < 7.5;
+      if (bad(a) || bad(b) || bad(c) || bad(d)) continue;
+      ti[q++] = a; ti[q++] = c; ti[q++] = b; ti[q++] = b; ti[q++] = c; ti[q++] = d;
+    }
+    terrainOut = { p: tp, n: tn, c: tcol, i: ti.slice(0, q), h: TH, tg: TG, x0: bounds.x0, z0: bounds.z0, step: tstep };
     self.__placed = placed;
   }
 
@@ -1290,7 +1433,9 @@ async function buildTile(z, tx, ty, origin) {
   transfer.push(lt.buffer, tr.buffer, pl.buffer);
   const bld = [];
   for (let i = 0; i < CH * CH; i++) { const w = walls[i].out(transfer), r = roofs[i].out(transfer); if (w || r) bld.push({ w, r }); }
+  if (terrainOut) transfer.push(terrainOut.p.buffer, terrainOut.n.buffer, terrainOut.c.buffer, terrainOut.i.buffer, terrainOut.h.buffer);
   return {
+    terrain: terrainOut,
     bounds, road: roadG.out(transfer), mark: markG.out(transfer), conc: concG.out(transfer), tun: tunG.out(transfer), lamp: lampG.out(transfer), sign: signG.out(transfer),
     land: landG.out(transfer), hill: hillG.out(transfer), water: waterG.out(transfer), bld,
     lights: lt, trees: tr, pillars: pl,
@@ -1304,7 +1449,7 @@ self.onmessage = async (e) => {
   if (m.type === 'init') { TILE_URL = m.tileUrl; return; }
   if (m.type === 'tile') {
     try {
-      const res = await buildTile(m.z, m.x, m.y, m.origin);
+      const res = await buildTile(m.z, m.x, m.y, m.origin, m.q || 'high');
       const transfer = res.transfer; delete res.transfer;
       self.postMessage({ type: 'tile', key: m.key, data: res }, transfer);
     } catch (err) {
@@ -1500,6 +1645,7 @@ const M = {
   water: new THREE.MeshStandardMaterial({ color: 0x3b6e86, roughness: 0.06, metalness: 0.55 }),
   tunnel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
   hill: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }),
+  terrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
   signDay: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }),
   signNight: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -1521,7 +1667,7 @@ const G = {
   head: new THREE.BoxGeometry(0.42, 0.14, 0.75).translate(0, 8.82, 2.45),
   pool: new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2).translate(0, 0.09, 2.5),
   trunk: new THREE.CylinderGeometry(0.14, 0.22, 2.6, 6).translate(0, 1.3, 0),
-  crown: new THREE.IcosahedronGeometry(1.9, 1).scale(1, 1.15, 1).translate(0, 3.9, 0),
+  crown: new THREE.IcosahedronGeometry(1.9, IS_MOBILE ? 0 : 1).scale(1, 1.15, 1).translate(0, 3.9, 0),
   crown2: new THREE.ConeGeometry(2.2, 6.5, 7).translate(0, 5.4, 0),
   pillar: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 };
@@ -1570,7 +1716,7 @@ function pump() {
     if (workerBusy[i] || !queue.length) continue;
     const key = queue.shift(); const t = tiles.get(key); if (!t) { i--; continue; }
     t.state = 'loading'; workerBusy[i] = true;
-    workers[i].postMessage({ type: 'tile', key, z: TILE_Z, x: t.tx, y: t.ty, origin: { mx: MX0, my: MY0, k: KSCALE } });
+    workers[i].postMessage({ type: 'tile', key, z: TILE_Z, x: t.tx, y: t.ty, q: QUALITY, origin: { mx: MX0, my: MY0, k: KSCALE } });
   }
 }
 function onWorkerMessage(i, m) {
@@ -1607,6 +1753,14 @@ function buildTileObjects(t, d) {
     grp.add(mesh); return mesh;
   };
   add(d.land, M.land, {});
+  if (d.terrain) {
+    const T = d.terrain, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(T.p, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(T.n, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(T.c, 3));
+    g.setIndex(new THREE.BufferAttribute(T.i, 1)); g.computeBoundingSphere();
+    const tm = new THREE.Mesh(g, M.terrain); tm.receiveShadow = true; tm.castShadow = true; tm.matrixAutoUpdate = false; grp.add(tm);
+  }
   add(d.hill, M.hill, { cast: true });
   add(d.water, M.water, {});
   add(d.road, M.road, {});
@@ -1715,6 +1869,14 @@ function tilesAround(x, z, r) {
   for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const t = tileAt(x + ox, z + oz); if (t && !out.includes(t)) out.push(t); }
   return out;
 }
+function terrainAt(x, z) {
+  const t = tileAt(x, z); if (!t || !t.data.terrain) return 0;
+  const T = t.data.terrain, fx = (x - T.x0) / T.step, fz = (z - T.z0) / T.step, NV = T.tg + 1;
+  const i = clamp(Math.floor(fx), 0, T.tg - 1), j = clamp(Math.floor(fz), 0, T.tg - 1), tx = clamp(fx - i, 0, 1), tz = clamp(fz - j, 0, 1);
+  const H = T.h, a = H[j * NV + i], b = H[j * NV + i + 1], c = H[(j + 1) * NV + i], d = H[(j + 1) * NV + i + 1];
+  // follow the same triangle split as the mesh (a-c-b / b-c-d)
+  return tx + tz <= 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
+}
 function groundInfo(x, z, yNow, inTun = false) {
   let best = -Infinity, rank = 0, tun = false;
   for (const t of tilesAround(x, z, 1)) {
@@ -1735,7 +1897,8 @@ function groundInfo(x, z, yNow, inTun = false) {
       if (y > best + 0.3 || (y > best - 0.3 && isT === inTun && tun !== inTun)) { best = Math.max(best, y); rank = S[o + 7] % 100; tun = isT; }
     }
   }
-  return best === -Infinity ? { y: 0, rank: 0, tun: false } : { y: best, rank, tun };
+  if (best === -Infinity) return { y: inTun ? 0 : terrainAt(x, z), rank: 0, tun: false };
+  return { y: best, rank, tun };
 }
 const _push = { x: 0, z: 0, n: 0 };
 function collideCircle(x, z, y, r, acc) {
@@ -2373,12 +2536,13 @@ function stepPlayer(dt) {
   // ground & gravity
   const gi = groundInfo(car.x, car.z, car.y, car.inTunnel);
   car.inTunnel = gi.tun;
-  car.surface = gi.rank >= 2 ? 1 : 0.75;
+  car.surface = gi.rank >= 2 ? 1 : (gi.y > 1 ? 0.6 : 0.75);
   if (car.y > gi.y + 0.03) { car.vy -= 24 * dt; car.y += car.vy * dt; if (car.y <= gi.y) { car.y = gi.y; if (car.vy < -6) { Sound.hit(-car.vy); shake = 0.5; } car.vy = 0; } }
   else { car.y = gi.y; car.vy = 0; }
   // body pitch from terrain + load transfer; roll from cornering
   const ga = groundInfo(car.x + nfx * 1.4, car.z + nfz * 1.4, car.y + 0.5).y, gb = groundInfo(car.x - nfx * 1.4, car.z - nfz * 1.4, car.y + 0.5).y;
   car.pitch = lerp(car.pitch, Math.atan2(ga - gb, 2.8), Math.min(1, dt * 8));
+  if (gi.rank === 0 && Math.abs(ga - gb) > 0.05) { const slope = (ga - gb) / 2.8; car.vx -= nfx * slope * 9.8 * dt; car.vz -= nfz * slope * 9.8 * dt; }
   car.bodyPitch = lerp(car.bodyPitch || 0, clamp(-a * 0.006, -0.05, 0.05), Math.min(1, dt * 5));
   car.roll = lerp(car.roll, clamp(vF * yaw * 0.006, -0.07, 0.07), Math.min(1, dt * 5));
   car.wheelRot += vF * dt / s.rw;
@@ -2450,6 +2614,9 @@ function updateCamera(dt, t) {
     const look = new THREE.Vector3(0.37, s.H - 0.9, 30).applyMatrix4(player.matrixWorld);
     camera.position.copy(eye); camera.lookAt(look);
     camera.near = 0.05; camera.fov = portraitFov(68);
+  } else if (camMode === 'aerial') {
+    camera.position.set(car.x - Math.sin(car.th) * 260, car.y + 160, car.z - Math.cos(car.th) * 260); camera.lookAt(car.x + Math.sin(car.th) * 200, car.y, car.z + Math.cos(car.th) * 200);
+    camera.near = 1; camera.fov = 60;
   } else {
     const far = camMode === 'far';
     const pr = camera.aspect < 1 ? 1.25 : 1;
